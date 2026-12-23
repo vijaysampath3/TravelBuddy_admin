@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   AlertTriangle,
@@ -37,6 +37,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { TravellerDetailsDrawer } from '@/components/TravellerDetailsDrawer';
+import { MapErrorBoundary } from '@/components/MapErrorBoundary';
+import type { MapFocus, MapStatus, MonitoredTrip } from '@/components/TripMap';
 import {
   computeBuddyPreferenceDistribution,
   fetchLiveAdminData,
@@ -67,23 +69,8 @@ type NavItem = { label: SectionKey; icon: LucideIcon };
 
 type AuthMode = 'signin' | 'signup';
 
-type MapPosition = { lat: number; lng: number };
-type GoogleSymbol = { path: number; fillColor: string; fillOpacity: number; scale: number; strokeColor: string; strokeWeight: number };
-type GoogleMapInstance = { setCenter: (position: MapPosition) => void; setZoom: (zoom: number) => void };
-type GoogleMarker = { addListener: (eventName: string, handler: () => void) => void };
-type GoogleMapsApi = {
-  maps: {
-    Map: new (element: HTMLElement, options: { center: MapPosition; zoom: number; mapTypeControl: boolean; streetViewControl: boolean; fullscreenControl: boolean; zoomControl: boolean }) => GoogleMapInstance;
-    Marker: new (options: { map: GoogleMapInstance; position: MapPosition; title: string; icon: GoogleSymbol }) => GoogleMarker;
-    SymbolPath: { CIRCLE: number };
-  };
-};
-
-declare global {
-  interface Window {
-    google?: GoogleMapsApi;
-  }
-}
+// MapLibre is large, so it is only downloaded when the monitoring section is opened.
+const TripMap = lazy(() => import('@/components/TripMap'));
 
 const navigation: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard },
@@ -563,91 +550,24 @@ function DestinationsCard() {
   return <div className="rounded-2xl border border-[#eee5dc] bg-white p-5 shadow-[0_8px_22px_rgba(64,41,21,0.035)] sm:p-6"><div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff0dd] text-[#ed720c]"><MapPin className="h-5 w-5" /></div><h2 className="font-display text-lg font-bold tracking-[-0.025em]">Top Destinations</h2></div><button className="flex items-center gap-1 text-xs font-bold text-[#dc6509] hover:text-[#b84f03]">View All <ArrowUpRight className="h-3.5 w-3.5" /></button></div><div className="grid grid-cols-3 gap-2.5">{destinations.map(({ name, trips, growth, image }) => <div className="min-w-0" key={name}><img src={image} alt={name} className="h-[72px] w-full rounded-lg object-cover sm:h-[86px]" /><p className="mt-2 truncate text-[11px] font-bold text-[#40372f]">{name}</p><div className="mt-1 flex items-center justify-between gap-1"><span className="text-[10px] text-[#8b7f76]">{trips}</span><span className="flex items-center text-[10px] font-bold text-[#e04b2f]"><ArrowUpRight className="h-3 w-3" />{growth}</span></div></div>)}</div></div>;
 }
 
-const monitoredTrips = [
+const monitoredTrips: MonitoredTrip[] = [
   { name: 'Vizag Coastal Escape', area: 'Ramakrishna Beach', people: '6 travellers', status: 'On track', eta: '12 min ago', color: '#f47712', position: { lat: 17.7141, lng: 83.3236 } },
   { name: 'Andaman Highlights', area: 'Port Blair', people: '3 travellers', status: 'On track', eta: '8 min ago', color: '#37a04a', position: { lat: 11.6234, lng: 92.7265 } },
   { name: 'Old Goa Walk', area: 'Panaji', people: '2 travellers', status: 'Check-in due', eta: 'Due now', color: '#e5a125', position: { lat: 15.4909, lng: 73.8278 } },
 ];
 
-function loadGoogleMaps(apiKey: string): Promise<GoogleMapsApi> {
-  if (window.google?.maps) {
-    return Promise.resolve(window.google);
-  }
-
-  const existingScript = document.querySelector<HTMLScriptElement>('#google-maps-script');
-  if (existingScript) {
-    return new Promise((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error('Google Maps timed out.')), 10000);
-      existingScript.addEventListener('load', () => {
-        window.clearTimeout(timeout);
-        if (window.google?.maps) resolve(window.google);
-        else reject(new Error('Google Maps did not load.'));
-      }, { once: true });
-      existingScript.addEventListener('error', () => {
-        window.clearTimeout(timeout);
-        reject(new Error('Google Maps failed to load.'));
-      }, { once: true });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.id = 'google-maps-script';
-    script.async = true;
-    script.defer = true;
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`;
-    script.onload = () => {
-      if (window.google?.maps) resolve(window.google);
-      else reject(new Error('Google Maps did not load.'));
-    };
-    script.onerror = () => reject(new Error('Google Maps failed to load.'));
-    document.head.appendChild(script);
-  });
-}
-
 function LiveTripMonitoringView() {
-  const mapElement = useRef<HTMLDivElement | null>(null);
-  const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+  const [mapStatus, setMapStatus] = useState<MapStatus>('loading');
   const [selectedTrip, setSelectedTrip] = useState(monitoredTrips[0]);
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const [mapFocus, setMapFocus] = useState<MapFocus>({ trip: null });
 
-  useEffect(() => {
-    if (!apiKey || !mapElement.current) {
-      setMapStatus('missing');
-      return;
-    }
+  const selectTrip = useCallback((trip: MonitoredTrip) => {
+    setSelectedTrip(trip);
+    setMapFocus({ trip });
+  }, []);
+  const handleMapFailure = useCallback(() => setMapStatus('error'), []);
 
-    let cancelled = false;
-    loadGoogleMaps(apiKey).then((googleMaps) => {
-      if (cancelled || !mapElement.current) return;
-      const map = new googleMaps.maps.Map(mapElement.current, {
-        center: { lat: 17.6868, lng: 83.2185 },
-        zoom: 5,
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: false,
-        zoomControl: true,
-      });
-      monitoredTrips.forEach((trip) => {
-        const marker = new googleMaps.maps.Marker({
-          map,
-          position: trip.position,
-          title: trip.name,
-          icon: { path: googleMaps.maps.SymbolPath.CIRCLE, fillColor: trip.color, fillOpacity: 1, scale: 9, strokeColor: '#ffffff', strokeWeight: 3 },
-        });
-        marker.addListener('click', () => setSelectedTrip(trip));
-      });
-      setMapStatus('ready');
-    }).catch(() => {
-      if (!cancelled) setMapStatus('error');
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [apiKey]);
-
-  return <div><div className="relative mb-6 overflow-hidden rounded-[26px] border border-[#f0e2d5] bg-[#fff3e4] px-5 py-7 sm:px-8 lg:px-10"><div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#f8b25b]/25 blur-3xl" /><div className="relative"><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#df6c0c]"><span className="h-2 w-2 animate-pulse rounded-full bg-[#ef5d35]" /> Live operations</p><div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><h1 className="font-display text-[32px] font-bold leading-none tracking-[-0.045em] text-[#211a15] sm:text-[40px]">Live Trip Monitoring</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-[#73675d]">Follow active journeys in real time and step in quickly when a traveller needs support.</p></div><button className="flex w-fit items-center gap-2 rounded-xl bg-[#f47712] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#db650b]"><LocateFixed className="h-4 w-4" /> Center all trips</button></div></div></div><div className="grid gap-4 md:grid-cols-3"><SectionStat value="86" label="Trips in progress" change="+11% today" /><SectionStat value="98%" label="Safe check-ins" change="+1% today" /><SectionStat value="3" label="Needs attention" change="Review now" /></div><div className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_0.85fr]"><div className="rounded-2xl border border-[#eee5dc] bg-white p-4 shadow-[0_8px_22px_rgba(64,41,21,0.035)] sm:p-5"><div className="mb-4 flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><Radio className="h-4 w-4 text-[#e36c0c]" /><h2 className="font-display text-lg font-bold">Live route map</h2></div><p className="mt-1 text-xs text-[#92867c]">{mapStatus === 'ready' ? 'Updates as travellers check in.' : 'Trip positions across India.'}</p></div><span className="flex items-center gap-2 rounded-full bg-[#edf9ed] px-3 py-1.5 text-[10px] font-bold text-[#318a3d]"><span className="h-1.5 w-1.5 rounded-full bg-[#37a04a]" /> Live</span></div><div className="relative min-h-[390px] overflow-hidden rounded-xl bg-[#f3ede6]"><div ref={mapElement} className="absolute inset-0" />{mapStatus !== 'ready' && <div className="absolute inset-0 z-10 flex items-center justify-center bg-[radial-gradient(circle_at_30%_30%,_#fff9f0_0%,_#f5e8d8_45%,_#e9d8c3_100%)] p-6 text-center"><div className="max-w-[300px]"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#ed720c] shadow-sm"><MapPin className="h-6 w-6" /></div><h3 className="mt-4 font-display text-lg font-bold text-[#3a2d24]">{mapStatus === 'missing' ? 'Map connection pending' : 'Map could not load'}</h3><p className="mt-2 text-xs leading-5 text-[#74675c]">{mapStatus === 'missing' ? 'The live trip list is ready while Google Maps finishes connecting.' : 'The trip list remains available while the map connection is retried.'}</p></div></div>}</div><div className="mt-4 flex flex-wrap gap-3 text-[11px] font-semibold text-[#756960]"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#f47712]" /> Active route</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#37a04a]" /> Safe check-in</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#e5a125]" /> Check-in due</span></div></div><div className="rounded-2xl border border-[#eee5dc] bg-white p-5 shadow-[0_8px_22px_rgba(64,41,21,0.035)]"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Active trips</h2><p className="mt-1 text-xs text-[#92867c]">{monitoredTrips.length} routes being watched</p></div><Route className="h-5 w-5 text-[#ed720c]" /></div><div className="space-y-2">{monitoredTrips.map((trip) => <button key={trip.name} onClick={() => setSelectedTrip(trip)} className={`w-full rounded-xl border p-3 text-left transition ${selectedTrip.name === trip.name ? 'border-[#f2a15f] bg-[#fff7ee]' : 'border-[#f1e8e0] hover:border-[#f2c49e]'}`}><div className="flex items-start gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: trip.color }} /><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-[#40372f]">{trip.name}</p><p className="mt-1 truncate text-[11px] text-[#8f8278]">{trip.area} · {trip.people}</p></div><span className="text-[10px] font-bold text-[#7a6d63]">{trip.eta}</span></div><div className="mt-3 flex items-center justify-between border-t border-[#f2e8df] pt-2.5"><span className={`text-[10px] font-bold ${trip.status === 'Check-in due' ? 'text-[#c48212]' : 'text-[#319044]'}`}>{trip.status}</span><span className="text-[10px] font-bold text-[#dc6509]">View route</span></div></button>)}</div><div className="mt-5 rounded-xl bg-[#fff4e8] p-4"><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#c36a17]">Selected trip</p><p className="mt-2 text-sm font-bold text-[#3c3027]">{selectedTrip.name}</p><p className="mt-1 text-xs leading-5 text-[#77695f]">Last check-in at {selectedTrip.area}. {selectedTrip.people} are currently being monitored.</p></div></div></div></div>;
+  return <div><div className="relative mb-6 overflow-hidden rounded-[26px] border border-[#f0e2d5] bg-[#fff3e4] px-5 py-7 sm:px-8 lg:px-10"><div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#f8b25b]/25 blur-3xl" /><div className="relative"><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#df6c0c]"><span className="h-2 w-2 animate-pulse rounded-full bg-[#ef5d35]" /> Live operations</p><div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><h1 className="font-display text-[32px] font-bold leading-none tracking-[-0.045em] text-[#211a15] sm:text-[40px]">Live Trip Monitoring</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-[#73675d]">Follow active journeys in real time and step in quickly when a traveller needs support.</p></div><button type="button" onClick={() => setMapFocus({ trip: null })} className="flex w-fit items-center gap-2 rounded-xl bg-[#f47712] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#db650b]"><LocateFixed className="h-4 w-4" /> Center all trips</button></div></div></div><div className="grid gap-4 md:grid-cols-3"><SectionStat value="86" label="Trips in progress" change="+11% today" /><SectionStat value="98%" label="Safe check-ins" change="+1% today" /><SectionStat value="3" label="Needs attention" change="Review now" /></div><div className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_0.85fr]"><div className="rounded-2xl border border-[#eee5dc] bg-white p-4 shadow-[0_8px_22px_rgba(64,41,21,0.035)] sm:p-5"><div className="mb-4 flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><Radio className="h-4 w-4 text-[#e36c0c]" /><h2 className="font-display text-lg font-bold">Live route map</h2></div><p className="mt-1 text-xs text-[#92867c]">{mapStatus === 'ready' ? 'Updates as travellers check in.' : 'Trip positions across India.'}</p></div><span className="flex items-center gap-2 rounded-full bg-[#edf9ed] px-3 py-1.5 text-[10px] font-bold text-[#318a3d]"><span className="h-1.5 w-1.5 rounded-full bg-[#37a04a]" /> Live</span></div><div className="relative min-h-[390px] overflow-hidden rounded-xl bg-[#f3ede6]"><div className="absolute inset-0"><MapErrorBoundary onError={handleMapFailure}><Suspense fallback={null}><TripMap trips={monitoredTrips} selectedTripName={selectedTrip.name} focus={mapFocus} onSelectTrip={selectTrip} onStatusChange={setMapStatus} /></Suspense></MapErrorBoundary></div>{mapStatus !== 'ready' && <div className="absolute inset-0 z-10 flex items-center justify-center bg-[radial-gradient(circle_at_30%_30%,_#fff9f0_0%,_#f5e8d8_45%,_#e9d8c3_100%)] p-6 text-center"><div className="max-w-[300px]"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#ed720c] shadow-sm"><MapPin className="h-6 w-6" /></div><h3 className="mt-4 font-display text-lg font-bold text-[#3a2d24]">{mapStatus === 'loading' ? 'Loading map' : 'Map could not load'}</h3><p className="mt-2 text-xs leading-5 text-[#74675c]">{mapStatus === 'loading' ? 'The trip list is ready while the map loads.' : 'The trip list is still available. Reload the page to try the map again.'}</p></div></div>}</div><div className="mt-4 flex flex-wrap gap-3 text-[11px] font-semibold text-[#756960]"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#f47712]" /> Active route</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#37a04a]" /> Safe check-in</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#e5a125]" /> Check-in due</span></div></div><div className="rounded-2xl border border-[#eee5dc] bg-white p-5 shadow-[0_8px_22px_rgba(64,41,21,0.035)]"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold">Active trips</h2><p className="mt-1 text-xs text-[#92867c]">{monitoredTrips.length} routes being watched</p></div><Route className="h-5 w-5 text-[#ed720c]" /></div><div className="space-y-2">{monitoredTrips.map((trip) => <button key={trip.name} onClick={() => selectTrip(trip)} className={`w-full rounded-xl border p-3 text-left transition ${selectedTrip.name === trip.name ? 'border-[#f2a15f] bg-[#fff7ee]' : 'border-[#f1e8e0] hover:border-[#f2c49e]'}`}><div className="flex items-start gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: trip.color }} /><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-[#40372f]">{trip.name}</p><p className="mt-1 truncate text-[11px] text-[#8f8278]">{trip.area} · {trip.people}</p></div><span className="text-[10px] font-bold text-[#7a6d63]">{trip.eta}</span></div><div className="mt-3 flex items-center justify-between border-t border-[#f2e8df] pt-2.5"><span className={`text-[10px] font-bold ${trip.status === 'Check-in due' ? 'text-[#c48212]' : 'text-[#319044]'}`}>{trip.status}</span><span className="text-[10px] font-bold text-[#dc6509]">View route</span></div></button>)}</div><div className="mt-5 rounded-xl bg-[#fff4e8] p-4"><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#c36a17]">Selected trip</p><p className="mt-2 text-sm font-bold text-[#3c3027]">{selectedTrip.name}</p><p className="mt-1 text-xs leading-5 text-[#77695f]">Last check-in at {selectedTrip.area}. {selectedTrip.people} are currently being monitored.</p></div></div></div></div>;
 }
 
 function SectionView({ section, isLive, isAdmin, liveData, dataLoading, dataError, onRefresh }: { section: Exclude<SectionKey, 'Dashboard'>; isLive: boolean; isAdmin: boolean; liveData: LiveAdminData; dataLoading: boolean; dataError: string; onRefresh: () => Promise<void> }) {
