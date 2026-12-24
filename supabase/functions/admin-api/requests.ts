@@ -1,11 +1,11 @@
 import { z } from 'npm:zod@3';
-import { audit, type Context, listRows, uuid } from './context.ts';
+import { audit, type Context, firebaseUid, listRows, uuid } from './context.ts';
 import { dbError, notFound, parse, readJson } from './http.ts';
 
 const STATUSES = ['pending', 'accepted', 'rejected', 'cancelled', 'completed'] as const;
 
 const createBody = z.object({
-  traveller_id: z.string().uuid('Choose a traveller.'),
+  traveller_id: z.string().min(1, 'Choose a traveller.').pipe(firebaseUid),
   buddy_id: z.string().uuid('Choose a buddy.'),
   destination_id: z.string().uuid('Choose a destination.'),
   start_date: z.string().date('Enter a start date.'),

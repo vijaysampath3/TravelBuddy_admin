@@ -16,14 +16,13 @@ import {
   formatDuration,
   formatShortDate,
   type BuddyPreference,
-  type TravellerProfile,
   type TravelPlan,
 } from '@/lib/adminData';
-import type { BuddyRequest } from '@/lib/adminApi';
+import type { BuddyRequest, Traveller } from '@/lib/adminApi';
 import { Badge, DetailCard, DetailRow as Row, ErrorNote, Loading } from '@/components/ui';
 
 interface TravellerDetailsDrawerProps {
-  profile: TravellerProfile | null;
+  profile: Traveller | null;
   preference: BuddyPreference | null;
   travelPlans: TravelPlan[];
   requests: BuddyRequest[];
@@ -155,7 +154,7 @@ export function TravellerDetailsDrawer({
             </div>
             <div>
               <DetailRow label="Account status" value={formatEnum(profile.account_status)} />
-              <DetailRow label="User ID" value={profile.user_id} />
+              <DetailRow label="Firebase UID" value={profile.uid} />
               <DetailRow label="Full name" value={profile.full_name} />
               <DetailRow label="Email" value={profile.email ?? 'Not provided'} />
               <DetailRow label="Phone number" value={profile.phone_number ?? 'Not provided'} />
@@ -163,7 +162,9 @@ export function TravellerDetailsDrawer({
               <DetailRow label="Date of birth" value={formatShortDate(profile.date_of_birth)} />
               <DetailRow label="Gender" value={formatEnum(profile.gender)} />
               <DetailRow label="Created at" value={formatDateTime(profile.created_at)} />
-              <DetailRow label="Updated at" value={formatDateTime(profile.updated_at)} />
+              <DetailRow label="Last sign-in" value={formatDateTime(profile.last_sign_in_at)} />
+              <DetailRow label="Email verified" value={profile.email_verified ? 'Yes' : 'No'} />
+              <DetailRow label="Details saved by the app" value={profile.supabase_user_id ? 'Yes' : 'No'} />
             </div>
           </section>
 

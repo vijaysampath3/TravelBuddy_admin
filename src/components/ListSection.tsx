@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { api, type Page } from '@/lib/adminApi';
-import { useAsync, useDebounced } from '@/lib/hooks';
+import { api, errorMessage, type Page } from '@/lib/adminApi';
+import { useAsync, useDebounced, useToast } from '@/lib/hooks';
 import { sectionIntro } from '@/lib/sections';
 import { cardClass, ErrorNote, inputClass, Loading, Pagination, SectionHeader, SectionStat } from '@/components/ui';
 
@@ -23,6 +23,8 @@ interface ListSectionProps<T> {
   /** Change this to reload the list after a record is saved. */
   version?: number;
   onRefresh: () => void;
+  /** Extra work for the Refresh button to finish before the list reloads. */
+  beforeRefresh?: () => Promise<unknown>;
   onAdd?: () => void;
   addLabel?: string;
   note?: string;
@@ -50,14 +52,23 @@ export function ListSection<T>(props: ListSectionProps<T>) {
   }, [pastEnd]);
 
   const filtered = Boolean(term) || Object.values(values).some(Boolean);
-  const refresh = () => {
+  const toast = useToast();
+  const [preparing, setPreparing] = useState(false);
+  const refresh = async () => {
+    setPreparing(true);
+    try {
+      await props.beforeRefresh?.();
+    } catch (caught) {
+      toast(errorMessage(caught));
+    }
+    setPreparing(false);
     void reload();
     props.onRefresh();
   };
 
   return (
     <div>
-      <SectionHeader title={props.title} {...sectionIntro[props.title]} loading={loading} onRefresh={refresh} onAdd={props.onAdd} addLabel={props.addLabel} />
+      <SectionHeader title={props.title} {...sectionIntro[props.title]} loading={loading || preparing} onRefresh={() => void refresh()} onAdd={props.onAdd} addLabel={props.addLabel} />
       <div className="grid gap-4 md:grid-cols-3">{props.stats.map((stat) => <SectionStat key={stat.label} {...stat} />)}</div>
       {props.note && <p className="mt-5 rounded-xl border border-[#f2dec6] bg-[#fff7ec] px-4 py-3 text-xs font-medium leading-5 text-[#8a5d29]">{props.note}</p>}
       <div className={`mt-5 p-5 sm:p-6 ${cardClass}`}>

@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ShieldCheck } from 'lucide-react';
-import { type AdminStats, api } from '@/lib/adminApi';
+import { type AdminStats, api, errorMessage } from '@/lib/adminApi';
 import { useAsync, useAutoRefresh } from '@/lib/hooks';
 import type { SectionKey } from '@/lib/sections';
 import { supabase } from '@/lib/supabase';
 import { AuthScreen } from '@/components/AuthScreen';
 import { Sidebar, Topbar } from '@/components/Shell';
-import { ToastProvider } from '@/components/ui';
+import { ErrorNote, ToastProvider } from '@/components/ui';
 import BuddiesSection from '@/sections/BuddiesSection';
 import { Dashboard, ReportsSection } from '@/sections/DashboardSection';
 import DestinationsSection from '@/sections/DestinationsSection';
 import LiveTripsSection from '@/sections/LiveTripsSection';
 import { SettingsSection, TravelPlansSection, UnconnectedSection } from '@/sections/OtherSections';
+import NewUsersSection from '@/sections/NewUsersSection';
 import RequestsSection from '@/sections/RequestsSection';
 import type { SectionProps } from '@/sections/shared';
 import TravellersSection from '@/sections/TravellersSection';
@@ -43,6 +44,22 @@ function AdminPanel({ email }: { email: string }) {
   const [view, setView] = useState<{ section: SectionKey; search: string; visit: number }>({ section: 'Dashboard', search: '', visit: 0 });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { data: stats, reload } = useAsync('stats', () => api.get<AdminStats>('/stats'));
+  const [syncError, setSyncError] = useState('');
+  // Picks up new Firebase sign-ups when the panel opens. New Users also has a button for it.
+  useEffect(() => {
+    let active = true;
+    api.post('/app-users/sync', {}).then(
+      () => {
+        if (!active) return;
+        setView((current) => ({ ...current, visit: current.visit + 1 }));
+        void reload();
+      },
+      (error) => active && setSyncError(errorMessage(error)),
+    );
+    return () => {
+      active = false;
+    };
+  }, [reload]);
   useAutoRefresh(reload);
 
   const navigate = useCallback((section: SectionKey, search = '') => {
@@ -57,10 +74,11 @@ function AdminPanel({ email }: { email: string }) {
         <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#fff0dd] opacity-70 blur-3xl" />
         <div className="absolute right-0 top-0 h-96 w-[36rem] bg-[radial-gradient(ellipse_at_top_right,_#fff0d8_0%,_transparent_68%)]" />
       </div>
-      <Sidebar activeSection={view.section} setActiveSection={navigate} pendingRequests={stats?.pendingRequests ?? 0} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar activeSection={view.section} setActiveSection={navigate} counts={{ 'New Users': stats?.unassignedUsers, 'Buddy Requests': stats?.pendingRequests }} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="relative lg:pl-[250px]">
         <Topbar stats={stats} onNavigate={navigate} onMenu={() => setSidebarOpen(true)} onSignOut={async () => { await supabase?.auth.signOut(); }} email={email} />
         <main key={view.visit} className="px-4 pb-10 pt-5 sm:px-7 lg:px-9 xl:px-11">
+          {syncError && <div className="mb-5"><ErrorNote message={`Users could not be updated from Firebase: ${syncError}`} /></div>}
           <Section section={view.section} email={email} onNavigate={navigate} stats={stats} initialSearch={view.search} onChanged={refreshStats} />
         </main>
       </div>
@@ -71,6 +89,7 @@ function AdminPanel({ email }: { email: string }) {
 function Section({ section, email, onNavigate, ...props }: SectionProps & { section: SectionKey; email: string; onNavigate: (section: SectionKey) => void }) {
   switch (section) {
     case 'Dashboard': return <Dashboard onNavigate={onNavigate} onChanged={props.onChanged} />;
+    case 'New Users': return <NewUsersSection {...props} />;
     case 'Travellers': return <TravellersSection {...props} />;
     case 'Local Buddies': return <BuddiesSection {...props} />;
     case 'Buddy Requests': return <RequestsSection {...props} />;

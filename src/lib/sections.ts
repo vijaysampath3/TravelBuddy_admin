@@ -1,5 +1,6 @@
 export type SectionKey =
   | 'Dashboard'
+  | 'New Users'
   | 'Travellers'
   | 'Local Buddies'
   | 'Buddy Requests'
@@ -14,6 +15,7 @@ export type SectionKey =
   | 'Settings';
 
 export const sectionIntro: Record<Exclude<SectionKey, 'Dashboard' | 'Live Trip Monitoring'>, { eyebrow: string; description: string }> = {
+  'New Users': { eyebrow: 'App sign-ups', description: 'People who signed up in the mobile app. Mark each one as a traveller or a local buddy.' },
   Travellers: { eyebrow: 'People & profiles', description: 'Find traveller profiles, keep details up to date and manage account access.' },
   'Local Buddies': { eyebrow: 'Community partners', description: 'Review your trusted local network and keep every buddy profile up to date.' },
   'Buddy Requests': { eyebrow: 'Matching inbox', description: 'Route traveller requests to the right local expert and track every response.' },

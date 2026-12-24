@@ -1,6 +1,5 @@
 import type { Tables } from '@/lib/database.types';
 
-export type TravellerProfile = Tables<'traveller_profiles'>;
 export type BuddyPreference = Tables<'buddy_preferences'>;
 export type TravelPlan = Tables<'travel_plans'>;
 

@@ -81,7 +81,6 @@ export type Database = {
       }
       traveller_profiles: {
         Row: {
-          account_status: 'active' | 'inactive' | 'suspended'
           avatar_url: string | null
           created_at: string | null
           date_of_birth: string | null
@@ -95,7 +94,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          account_status?: 'active' | 'inactive' | 'suspended'
           avatar_url?: string | null
           created_at?: string | null
           date_of_birth?: string | null
@@ -108,7 +106,6 @@ export type Database = {
           user_id: string
         }
         Update: {
-          account_status?: 'active' | 'inactive' | 'suspended'
           avatar_url?: string | null
           created_at?: string | null
           date_of_birth?: string | null

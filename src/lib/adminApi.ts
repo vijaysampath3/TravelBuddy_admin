@@ -1,18 +1,38 @@
 import { supabase, supabaseUrl, supabaseKey } from '@/lib/supabase';
-import type { BuddyPreference, TravellerProfile, TravelPlan } from '@/lib/adminData';
+import type { BuddyPreference, TravelPlan } from '@/lib/adminData';
 
 export type AccountStatus = 'active' | 'inactive' | 'suspended';
 export type VerificationStatus = 'pending' | 'verified' | 'rejected';
 export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'completed';
+
+export interface AppUser {
+  uid: string;
+  full_name: string;
+  email: string | null;
+  phone_number: string | null;
+  avatar_url: string | null;
+  providers: string[];
+  account_status: AccountStatus;
+  created_at: string;
+  last_sign_in_at: string | null;
+}
+
+export interface Traveller extends AppUser {
+  email_verified: boolean;
+  nationality: string | null;
+  gender: string | null;
+  date_of_birth: string | null;
+  supabase_user_id: string | null;
+}
 
 export interface LocalBuddy {
   id: string;
   firebase_uid: string | null;
   full_name: string;
   email: string;
-  phone_number: string;
+  phone_number: string | null;
   avatar_url: string | null;
-  city: string;
+  city: string | null;
   state: string | null;
   country: string;
   areas_covered: string[];
@@ -62,7 +82,7 @@ export interface BuddyRequest {
   buddy_id: string;
   buddy_name: string;
   buddy_email: string;
-  buddy_phone: string;
+  buddy_phone: string | null;
   destination_id: string;
   destination_name: string;
   destination_city: string;
@@ -94,7 +114,7 @@ export interface TravelPlanRow extends TravelPlan {
 }
 
 export interface TravellerDetails {
-  profile: TravellerProfile;
+  profile: Traveller;
   preference: BuddyPreference | null;
   travelPlans: TravelPlan[];
   requests: BuddyRequest[];
@@ -128,6 +148,7 @@ export interface AdminStats {
   planTravellers: number;
   flexiblePlans: number;
   activeUsers: number;
+  unassignedUsers: number;
 }
 
 export interface SeriesPoint {

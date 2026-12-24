@@ -2,6 +2,7 @@ import { z } from 'npm:zod@3';
 import {
   ACCOUNT_STATUSES, accountStatusBody, audit, type Context, httpsUrl, listRows, optionalText, phone, requiredText,
 } from './context.ts';
+import { setFirebaseDisabled } from './firebase.ts';
 import { dbError, notFound, parse, readJson } from './http.ts';
 
 const tags = z.array(z.string().trim().min(1).max(60)).max(30)
@@ -77,7 +78,26 @@ export async function updateBuddy(ctx: Context, id: string) {
 
 export async function setBuddyStatus(ctx: Context, id: string) {
   const { status, reason } = parse(accountStatusBody, await readJson(ctx.req));
-  const data = await patchBuddy(ctx, id, { account_status: status });
+  const { data: buddy, error } = await ctx.db.from('local_buddies').select('firebase_uid, account_status')
+    .eq('id', id).maybeSingle();
+  if (error) throw dbError(error);
+  if (!buddy) throw notFound('This buddy');
+
+  // Buddies added by hand have no app login to block.
+  const uid = buddy.firebase_uid;
+  if (uid) await setFirebaseDisabled(uid, status !== 'active');
+  let data;
+  try {
+    data = await patchBuddy(ctx, id, { account_status: status });
+  } catch (caught) {
+    if (uid) await setFirebaseDisabled(uid, buddy.account_status !== 'active');
+    throw caught;
+  }
+  if (uid) {
+    const { error: copyError } = await ctx.db.from('firebase_users').update({ account_status: status }).eq('uid', uid);
+    // The next sync corrects this copy.
+    if (copyError) console.error('Could not copy the status to firebase_users', uid, copyError);
+  }
   await audit(ctx, 'set_status', 'buddy', id, { to: status, reason });
   return data;
 }

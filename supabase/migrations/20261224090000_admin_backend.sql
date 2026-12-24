@@ -235,6 +235,25 @@ create trigger record_history after insert or update on public.buddy_requests
 -- ---------------------------------------------------------------------------
 -- Views used by the admin API (they respect the caller's RLS)
 -- ---------------------------------------------------------------------------
+-- The sign-up trigger gives every login a traveller profile, admins included.
+-- SECURITY DEFINER because the API role cannot read auth.users.
+create or replace function public.admin_account_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select id from auth.users where raw_app_meta_data ->> 'role' = 'admin';
+$$;
+
+-- Travellers without admin accounts, and without passport details, which the panel does not need.
+create view public.admin_travellers with (security_invoker = true) as
+select user_id, full_name, email, phone_number, nationality, gender, date_of_birth,
+  avatar_url, account_status, created_at, updated_at
+from public.traveller_profiles
+where user_id not in (select public.admin_account_ids());
+
 create view public.admin_buddy_requests with (security_invoker = true) as
 select
   r.id,
@@ -272,7 +291,9 @@ declare
   v_id uuid;
 begin
   perform 1 from public.traveller_profiles
-    where user_id = p_traveller and account_status = 'active' for share;
+    where user_id = p_traveller and account_status = 'active'
+      and user_id not in (select public.admin_account_ids())
+    for share;
   if not found then
     raise exception 'Choose a traveller whose account is active.';
   end if;
@@ -386,7 +407,7 @@ as $$
     select count(*) as total,
       count(*) filter (where account_status = 'active') as active,
       count(*) filter (where created_at >= now() - interval '30 days') as recent
-    from public.traveller_profiles
+    from public.admin_travellers
   ), b as (
     select count(*) as total,
       count(*) filter (where account_status = 'active') as active,
@@ -437,7 +458,7 @@ as $$
     select jsonb_agg(jsonb_build_object(
       'from', from_at, 'to', to_at,
       'requests', (select count(*) from public.buddy_requests x where x.created_at > from_at and x.created_at <= to_at),
-      'travellers', (select count(*) from public.traveller_profiles x where x.created_at > from_at and x.created_at <= to_at),
+      'travellers', (select count(*) from public.admin_travellers x where x.created_at > from_at and x.created_at <= to_at),
       'buddies', (select count(*) from public.local_buddies x where x.created_at > from_at and x.created_at <= to_at)
     ) order by i) as value
     from buckets
@@ -453,7 +474,7 @@ as $$
     from picks group by dimension, lower(label)
   ), activity as (
     (select 'traveller' as kind, 'New traveller: ' || full_name as title, 'New' as status, created_at as at
-      from public.traveller_profiles where created_at is not null order by created_at desc limit 6)
+      from public.admin_travellers where created_at is not null order by created_at desc limit 6)
     union all
     (select 'buddy', 'New local buddy: ' || full_name, 'New', created_at
       from public.local_buddies order by created_at desc limit 6)
@@ -491,7 +512,7 @@ alter table public.admin_audit_log enable row level security;
 
 revoke all on public.local_buddies, public.destinations, public.buddy_requests,
   public.buddy_request_history, public.admin_audit_log,
-  public.admin_buddy_requests, public.admin_travel_plans
+  public.admin_travellers, public.admin_buddy_requests, public.admin_travel_plans
   from public, anon, authenticated;
 grant select on public.destinations to anon, authenticated;
 create policy "Anyone can read active destinations" on public.destinations
@@ -499,10 +520,11 @@ create policy "Anyone can read active destinations" on public.destinations
 
 grant all on public.local_buddies, public.destinations, public.buddy_requests,
   public.buddy_request_history, public.admin_audit_log to service_role;
-grant select on public.admin_buddy_requests, public.admin_travel_plans to service_role;
+grant select on public.admin_travellers, public.admin_buddy_requests, public.admin_travel_plans to service_role;
 
 -- Supabase lets every role run new functions by default.
 revoke execute on function
+  public.admin_account_ids(),
   public.admin_create_buddy_request(uuid, uuid, uuid, uuid, date, date, integer, text),
   public.admin_set_buddy_request_status(uuid, uuid, text, text),
   public.admin_delete_traveller(uuid, uuid),
@@ -510,6 +532,7 @@ revoke execute on function
   public.admin_dashboard(integer)
   from public, anon, authenticated;
 grant execute on function
+  public.admin_account_ids(),
   public.admin_create_buddy_request(uuid, uuid, uuid, uuid, date, date, integer, text),
   public.admin_set_buddy_request_status(uuid, uuid, text, text),
   public.admin_delete_traveller(uuid, uuid),

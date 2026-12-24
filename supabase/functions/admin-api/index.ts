@@ -1,5 +1,5 @@
 import * as buddies from './buddies.ts';
-import { authenticate, type Context, uuid } from './context.ts';
+import { authenticate, type Context, firebaseUid, uuid } from './context.ts';
 import * as destinations from './destinations.ts';
 import { corsHeaders, HttpError, parse } from './http.ts';
 import * as overview from './overview.ts';
@@ -8,13 +8,17 @@ import * as travellers from './travellers.ts';
 
 type Handler = (ctx: Context, id: string) => unknown;
 
-// "METHOD /path", where :id is always a UUID. Documented in docs/ADMIN_BACKEND.md.
+// "METHOD /path", where :id is a Firebase UID for app-users and travellers, otherwise a UUID. Documented in docs/ADMIN_BACKEND.md.
 const routes: Record<string, Handler> = {
   'GET /me': (ctx) => ctx.admin,
   'GET /stats': overview.getStats,
   'GET /dashboard': overview.getDashboard,
   'GET /travel-plans': overview.listTravelPlans,
   'GET /live-trips': overview.listLiveTrips,
+
+  'POST /app-users/sync': travellers.syncFirebaseUsers,
+  'GET /app-users/unassigned': travellers.listUnassigned,
+  'POST /app-users/:id/role': travellers.assignRole,
 
   'GET /travellers': travellers.listTravellers,
   'GET /travellers/:id': travellers.getTraveller,
@@ -49,7 +53,7 @@ function match(method: string, path: string): { handler: Handler; id: string } {
   const [, resource, id, action] = path.split('/');
   const handler = id && routes[`${method} /${resource}/:id${action ? `/${action}` : ''}`];
   if (!handler || path.split('/').length > 4) throw new HttpError(404, 'not_found', 'Unknown endpoint.');
-  return { handler, id: parse(uuid, id) };
+  return { handler, id: parse(['app-users', 'travellers'].includes(resource) ? firebaseUid : uuid, id) };
 }
 
 Deno.serve(async (req) => {

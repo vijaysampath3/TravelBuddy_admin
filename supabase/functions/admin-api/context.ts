@@ -1,5 +1,6 @@
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
+import { serviceClient } from '../_shared/serviceClient.ts';
 import { dbError, HttpError, parse } from './http.ts';
 
 export interface Context {
@@ -10,27 +11,12 @@ export interface Context {
   admin: { id: string; email: string | null };
 }
 
-function secretKey(): string {
-  const keys = Deno.env.get('SUPABASE_SECRET_KEYS');
-  if (keys) {
-    const parsed = JSON.parse(keys) as Record<string, string>;
-    const key = parsed.default ?? Object.values(parsed)[0];
-    if (key) return key;
-  }
-  // Projects that have not created new-style keys only have this one.
-  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!legacy) throw new Error('No Supabase secret key is available to the function.');
-  return legacy;
-}
-
 /** Asks Supabase Auth who the caller is, so a revoked admin loses access at once. */
 export async function authenticate(req: Request): Promise<Pick<Context, 'db' | 'admin'>> {
   const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
   if (!token) throw new HttpError(401, 'unauthenticated', 'Sign in to continue.');
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const db = serviceClient();
   const { data, error } = await db.auth.getUser(token);
   if (error || !data.user) {
     throw new HttpError(401, 'unauthenticated', 'Your session has expired. Sign in again.');
@@ -108,6 +94,7 @@ export async function listRows(ctx: Context, options: ListOptions) {
 }
 
 export const uuid = z.string().uuid('Invalid ID.');
+export const firebaseUid = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'Invalid ID.');
 export const ACCOUNT_STATUSES = ['active', 'inactive', 'suspended'] as const;
 
 export const accountStatusBody = z.object({

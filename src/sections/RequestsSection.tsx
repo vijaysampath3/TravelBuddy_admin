@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, CircleCheckBig, CircleSlash, UserRound, X } from 'lucide-react';
-import { api, type BuddyRequest, type Destination, type LocalBuddy, type Page, type RequestDetails, type RequestStatus } from '@/lib/adminApi';
-import { formatDateTime, formatShortDate, type TravellerProfile } from '@/lib/adminData';
+import { api, type BuddyRequest, type Destination, type LocalBuddy, type Page, type RequestDetails, type RequestStatus, type Traveller } from '@/lib/adminApi';
+import { formatDateTime, formatShortDate } from '@/lib/adminData';
 import { useAsync, useDebounced, useSubmit, useToast } from '@/lib/hooks';
 import { ListSection, RowMain, RowSide } from '@/components/ListSection';
 import { ActionModal, type ActionRequest, Avatar, Badge, DetailCard, DetailRow, Drawer, ErrorNote, FormField, FormModal, IconButton, inputClass, Loading } from '@/components/ui';
@@ -95,8 +95,8 @@ function RequestForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   return (
     <FormModal title="Create buddy request" submitLabel="Create request" saving={saving} error={error} onSubmit={save} onClose={onClose}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField wide group label="Traveller" required error={fields.traveller_id}><Picker<TravellerProfile> path="/travellers" params={{ status: 'active' }} value={traveller} onChange={setTraveller} placeholder="Search active travellers" emptyText="There are no active travellers yet." toChoice={(row) => ({ id: row.user_id, label: row.full_name, detail: row.email ?? row.phone_number ?? '' })} /></FormField>
-        <FormField wide group label="Local buddy" required error={fields.buddy_id}><Picker<LocalBuddy> path="/buddies" params={{ status: 'active', verification: 'verified' }} value={buddy} onChange={setBuddy} placeholder="Search verified buddies" emptyText="There are no verified, active buddies yet." toChoice={(row) => ({ id: row.id, label: row.full_name, detail: `${row.city} · ${row.languages.join(', ')}` })} /></FormField>
+        <FormField wide group label="Traveller" required error={fields.traveller_id}><Picker<Traveller> path="/travellers" params={{ status: 'active' }} value={traveller} onChange={setTraveller} placeholder="Search active travellers" emptyText="There are no active travellers yet." toChoice={(row) => ({ id: row.uid, label: row.full_name, detail: row.email ?? row.phone_number ?? '' })} /></FormField>
+        <FormField wide group label="Local buddy" required error={fields.buddy_id}><Picker<LocalBuddy> path="/buddies" params={{ status: 'active', verification: 'verified' }} value={buddy} onChange={setBuddy} placeholder="Search verified buddies" emptyText="There are no verified, active buddies yet." toChoice={(row) => ({ id: row.id, label: row.full_name, detail: [row.city, row.languages.join(', ')].filter(Boolean).join(' · ') })} /></FormField>
         <FormField wide group label="Destination" required error={fields.destination_id}><Picker<Destination> path="/destinations" params={{ active: 'true' }} value={destination} onChange={setDestination} placeholder="Search active destinations" emptyText="There are no active destinations yet." toChoice={(row) => ({ id: row.id, label: row.name, detail: `${row.city}, ${row.state}` })} /></FormField>
         <FormField label="Start date" required error={fields.start_date}><input {...bind('start_date')} type="date" /></FormField>
         <FormField label="End date" required error={fields.end_date}><input {...bind('end_date')} type="date" min={form.start_date} /></FormField>

@@ -2,7 +2,7 @@
 
 The panel signs in with Supabase Auth, then sends every read and write to one Supabase Edge Function, `admin-api`. The function checks the caller's token and admin role on every request before using the project's secret key. Supabase supplies that key to the function; it is never in this repo or the browser.
 
-- Database: `supabase/migrations/20261224090000_admin_backend.sql`
+- Database: `supabase/migrations/20261224090000_admin_backend.sql` , `20261224160000_firebase_users.sql` and `20261224180000_app_register_role.sql`
 - API: `supabase/functions/admin-api/`
 - Browser client: `src/lib/adminApi.ts`
 
@@ -13,9 +13,10 @@ Run these from this folder. Take a database backup first (Dashboard > Database >
 ```bash
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push --dry-run     # should list only the admin_backend migration
-npx supabase db push
+npx supabase db push --remote --dry-run     # should list only the admin_backend migration
+npx supabase db push --remote
 npx supabase functions deploy admin-api
+npx supabase functions deploy app-role
 ```
 
 To make an account an admin, run this in the SQL Editor, then choose "Check again" in the panel or sign in again:
@@ -45,6 +46,7 @@ select tablename, policyname, roles, cmd, qual from pg_policies where schemaname
 |---|---|---|
 | `.env` and your web host | `VITE_SUPABASE_URL` | Project URL |
 | `.env` and your web host | `VITE_SUPABASE_ANON_KEY` | Publishable (or anon) key |
+| Edge Function secret | `FIREBASE_SERVICE_ACCOUNT` | The full JSON of a Firebase service account key. Never put it in `.env` or this repo |
 | Edge Function secret | `ADMIN_ALLOWED_ORIGINS` | Comma-separated panel addresses. Defaults to localhost ports 5173 and 4173, so set it before deploying the panel |
 
 ```bash
@@ -57,7 +59,9 @@ npx supabase secrets set ADMIN_ALLOWED_ORIGINS=https://admin.example.com,http://
 
 | Table | Purpose |
 |---|---|
-| `traveller_profiles` (existing) | Gains `account_status` and `avatar_url`. A trigger stops travellers changing their own `account_status` |
+| `firebase_users` | A copy of the app's Firebase accounts, plus the role an admin gives each one (`traveller`, `buddy` or none yet) |
+| `traveller_profiles` (existing) | Gains `avatar_url`. Matched to a Firebase account by confirmed email |
+| `admin_travellers` (view) | Firebase accounts marked as travellers, with their profile details but no passport details |
 | `local_buddies` | Buddy records, separate from travellers |
 | `destinations` | Destinations. The apps can read active ones |
 | `buddy_requests` | Links a traveller, a buddy and a destination |
@@ -86,11 +90,14 @@ Lists accept `page`, `pageSize` (up to 50, default 10) and `search`, and return 
 | `GET /me` | The signed-in admin | |
 | `GET /stats` | Totals | |
 | `GET /dashboard` | Totals, chart data, activity, top destinations | `days` = 30 or 90 |
+| `POST /app-users/sync` | Update the copy of Firebase accounts. The panel calls it when it opens | |
+| `GET /app-users/unassigned` | Accounts not yet marked as traveller or buddy | |
+| `POST /app-users/:uid/role` | Mark an account | `role`: `traveller`, `buddy`, or `null` to undo a traveller |
 | `GET /travellers` | List travellers | `status` |
 | `GET /travellers/:id` | Profile, preferences, plans, recent requests | |
 | `PATCH /travellers/:id` | Edit | `full_name`, `phone_number`, `nationality`, `gender`, `date_of_birth`, `avatar_url` |
 | `POST /travellers/:id/status` | Set account status | `status` (`active`, `inactive`, `suspended`), `reason` |
-| `DELETE /travellers/:id` | Delete the profile, data and Supabase login | |
+| `DELETE /travellers/:id` | Delete the Firebase login, profile and data | |
 | `GET /buddies` | List buddies | `status`, `verification` |
 | `POST /buddies` | Add | `full_name`, `email`, `phone_number`, `city`, `country`, `languages[]`; optional `state`, `areas_covered[]`, `interests[]`, `guide_experience`, `about`, `avatar_url` |
 | `GET /buddies/:id` | Profile and recent requests | |
@@ -111,7 +118,13 @@ Lists accept `page`, `pageSize` (up to 50, default 10) and `search`, and return 
 | `GET /travel-plans` | List saved travel plans | |
 | `GET /live-trips` | Accepted requests under way today | |
 
-Errors look like `{ "error": { "code", "message", "fields" } }`, where `fields` maps form fields to messages.
+### `app-role` (for the mobile app)
+
+`POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/app-role` with `{ "role": "traveller" }` or `{ "role": "buddy" }` and `Authorization: Bearer <Firebase ID token>`. The app calls it after sign-in. It returns the saved role; the first choice is kept, and `null` means an admin needs to sort the account.
+
+### Errors
+
+Admin API errors look like `{ "error": { "code", "message", "fields" } }`, where `fields` maps form fields to messages.
 
 | Status | Meaning |
 |---|---|

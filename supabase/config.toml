@@ -2,3 +2,7 @@
 [functions.admin-api]
 # The gateway checks the JWT, then the function checks the caller is an admin.
 verify_jwt = true
+
+[functions.app-role]
+# The mobile app signs in with Firebase, so the function verifies the Firebase token itself.
+verify_jwt = false
