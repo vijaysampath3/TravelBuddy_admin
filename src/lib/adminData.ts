@@ -1,46 +1,8 @@
 import type { Tables } from '@/lib/database.types';
-import { supabase } from '@/lib/supabase';
 
 export type TravellerProfile = Tables<'traveller_profiles'>;
 export type BuddyPreference = Tables<'buddy_preferences'>;
 export type TravelPlan = Tables<'travel_plans'>;
-
-export interface LiveAdminData {
-  profiles: TravellerProfile[];
-  preferences: BuddyPreference[];
-  travelPlans: TravelPlan[];
-}
-
-export async function fetchLiveAdminData(): Promise<LiveAdminData> {
-  if (!supabase) {
-    return { profiles: [], preferences: [], travelPlans: [] };
-  }
-
-  const [profilesRes, preferencesRes, plansRes] = await Promise.all([
-    supabase
-      .from('traveller_profiles')
-      .select('*')
-      .order('created_at', { ascending: false }),
-    supabase
-      .from('buddy_preferences')
-      .select('*')
-      .order('updated_at', { ascending: false }),
-    supabase
-      .from('travel_plans')
-      .select('*')
-      .order('created_at', { ascending: false }),
-  ]);
-
-  if (profilesRes.error) throw profilesRes.error;
-  if (preferencesRes.error) throw preferencesRes.error;
-  if (plansRes.error) throw plansRes.error;
-
-  return {
-    profiles: profilesRes.data ?? [],
-    preferences: preferencesRes.data ?? [],
-    travelPlans: plansRes.data ?? [],
-  };
-}
 
 export function formatDuration(duration: string | null): string {
   switch (duration) {
@@ -55,7 +17,8 @@ export function formatDuration(duration: string | null): string {
     case 'customizable':
       return 'Customizable';
     default:
-      return 'Unspecified';
+      // The mobile app stores its own labels, such as "Half a day".
+      return duration?.trim() || 'Unspecified';
   }
 }
 
@@ -125,38 +88,10 @@ function roundPercentages(counts: number[], total: number): number[] {
   return floors;
 }
 
-export function computeBuddyPreferenceDistribution(
-  preferences: BuddyPreference[],
-  dimension: PreferenceDimension
-): PreferenceDistribution {
-  const counts = new Map<string, { label: string; count: number }>();
-
-  const addValue = (raw: string) => {
-    const trimmed = raw.trim();
-    if (!trimmed) return;
-    const key = trimmed.toLowerCase();
-    const existing = counts.get(key);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      counts.set(key, { label: formatLabel(trimmed), count: 1 });
-    }
-  };
-
-  if (dimension === 'gender') {
-    for (const pref of preferences) {
-      addValue(pref.preferred_gender ?? 'unspecified');
-    }
-  } else {
-    for (const pref of preferences) {
-      const items = dimension === 'interests' ? pref.interests : pref.languages;
-      for (const item of items ?? []) {
-        addValue(item);
-      }
-    }
-  }
-
-  const sorted = Array.from(counts.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+export function computeDistribution(items: { label: string; count: number }[]): PreferenceDistribution {
+  const sorted = items
+    .map((item) => ({ label: formatLabel(item.label), count: item.count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const total = sorted.reduce((sum, item) => sum + item.count, 0);
 
   if (total === 0) {

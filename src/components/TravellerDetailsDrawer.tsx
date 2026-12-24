@@ -19,11 +19,16 @@ import {
   type TravellerProfile,
   type TravelPlan,
 } from '@/lib/adminData';
+import type { BuddyRequest } from '@/lib/adminApi';
+import { Badge, DetailCard, DetailRow as Row, ErrorNote, Loading } from '@/components/ui';
 
 interface TravellerDetailsDrawerProps {
   profile: TravellerProfile | null;
   preference: BuddyPreference | null;
   travelPlans: TravelPlan[];
+  requests: BuddyRequest[];
+  loading: boolean;
+  error: string;
   onClose: () => void;
 }
 
@@ -75,6 +80,9 @@ export function TravellerDetailsDrawer({
   profile,
   preference,
   travelPlans,
+  requests,
+  loading,
+  error,
   onClose,
 }: TravellerDetailsDrawerProps) {
   useEffect(() => {
@@ -146,6 +154,7 @@ export function TravellerDetailsDrawer({
               <h3 className="font-display text-base font-bold text-[#2a221b]">Profile Information</h3>
             </div>
             <div>
+              <DetailRow label="Account status" value={formatEnum(profile.account_status)} />
               <DetailRow label="User ID" value={profile.user_id} />
               <DetailRow label="Full name" value={profile.full_name} />
               <DetailRow label="Email" value={profile.email ?? 'Not provided'} />
@@ -158,6 +167,7 @@ export function TravellerDetailsDrawer({
             </div>
           </section>
 
+          {loading ? <Loading /> : error ? <ErrorNote message={error} /> : <>
           <section className="rounded-2xl border border-[#eee5dc] bg-white p-5 shadow-[0_6px_18px_rgba(64,41,21,0.03)]">
             <div className="mb-2 flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#fff0dd] text-[#ed720c]">
@@ -239,11 +249,15 @@ export function TravellerDetailsDrawer({
               </div>
             )}
           </section>
+          <DetailCard title="Buddy Requests">
+            {requests.length === 0 ? <p className="py-3 text-xs text-[#8b7f76]">No buddy requests yet.</p> : requests.map((request) => <Row key={request.id} label={`${request.request_code} · ${request.destination_name}`} value={<Badge value={request.status} />} />)}
+          </DetailCard>
+          </>}
         </div>
 
         <div className="flex items-center justify-between border-t border-[#eee4db] bg-white px-6 py-4">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#8a7d72]">
-            <ShieldCheck className="h-4 w-4 text-[#269443]" /> Read-only Supabase record
+            <ShieldCheck className="h-4 w-4 text-[#269443]" /> Traveller record
           </span>
           <button
             type="button"

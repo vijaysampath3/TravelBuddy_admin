@@ -1,0 +1,4 @@
+# Only the settings this repo needs. The project itself is chosen with `supabase link`.
+[functions.admin-api]
+# The gateway checks the JWT, then the function checks the caller is an admin.
+verify_jwt = true

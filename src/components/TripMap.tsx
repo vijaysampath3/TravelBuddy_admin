@@ -11,27 +11,24 @@ const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const LOAD_TIMEOUT_MS = 20000;
 
 export interface MonitoredTrip {
-  name: string;
-  area: string;
-  people: string;
-  status: string;
-  eta: string;
+  id: string;
+  label: string;
   color: string;
   position: { lat: number; lng: number };
 }
 
-/** Where the camera should go: a single trip, or all of them when `trip` is null. */
+/** Where the camera should go: a single trip, or all of them when `tripId` is null. */
 export interface MapFocus {
-  trip: MonitoredTrip | null;
+  tripId: string | null;
 }
 
 export type MapStatus = 'loading' | 'ready' | 'error';
 
 interface TripMapProps {
   trips: MonitoredTrip[];
-  selectedTripName: string;
+  selectedTripId: string;
   focus: MapFocus;
-  onSelectTrip: (trip: MonitoredTrip) => void;
+  onSelectTrip: (id: string) => void;
   onStatusChange: (status: MapStatus) => void;
 }
 
@@ -39,7 +36,7 @@ function boundsOf(trips: MonitoredTrip[]): LngLatBounds {
   return trips.reduce((bounds, trip) => bounds.extend(trip.position), new LngLatBounds());
 }
 
-export default function TripMap({ trips, selectedTripName, focus, onSelectTrip, onStatusChange }: TripMapProps) {
+export default function TripMap({ trips, selectedTripId, focus, onSelectTrip, onStatusChange }: TripMapProps) {
   const container = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
 
@@ -91,27 +88,28 @@ export default function TripMap({ trips, selectedTripName, focus, onSelectTrip, 
     if (!map) return;
 
     const markers = trips.map((trip) => {
-      const selected = trip.name === selectedTripName;
+      const selected = trip.id === selectedTripId;
       const element = document.createElement('button');
       element.type = 'button';
-      element.title = trip.name;
+      element.title = trip.label;
       element.className = `rounded-full border-[3px] border-white shadow-md ${selected ? 'h-7 w-7 ring-2 ring-[#3c3027]' : 'h-5 w-5'}`;
       element.style.backgroundColor = trip.color;
-      element.addEventListener('click', () => onSelectTrip(trip));
+      element.addEventListener('click', () => onSelectTrip(trip.id));
       const marker = new Marker({ element }).setLngLat(trip.position).addTo(map);
-      element.setAttribute('aria-label', `${trip.name}, ${trip.area}: ${trip.status}`);
+      element.setAttribute('aria-label', trip.label);
       return marker;
     });
 
     return () => markers.forEach((marker) => marker.remove());
-  }, [trips, selectedTripName, onSelectTrip]);
+  }, [trips, selectedTripId, onSelectTrip]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    if (focus.trip) {
-      map.flyTo({ center: focus.trip.position, zoom: 11 });
+    const target = trips.find((trip) => trip.id === focus.tripId);
+    if (target) {
+      map.flyTo({ center: target.position, zoom: 11 });
     } else if (trips.length > 0) {
       map.fitBounds(boundsOf(trips), { padding: 60, maxZoom: 11 });
     }
