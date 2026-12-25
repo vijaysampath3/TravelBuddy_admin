@@ -16,6 +16,7 @@ export const notFound = (what: string) => new HttpError(404, 'not_found', `${wha
 const DUPLICATES: Record<string, { field: string; message: string }> = {
   local_buddies_email_key: { field: 'email', message: 'A buddy with this email already exists.' },
   local_buddies_phone_key: { field: 'phone_number', message: 'A buddy with this phone number already exists.' },
+  place_tags_name_key: { field: 'name', message: 'This tag already exists.' },
   destinations_place_key: { field: 'name', message: 'This destination already exists in that city.' },
   buddy_requests_open_key: {
     field: 'start_date',
@@ -42,6 +43,11 @@ export function dbError(error: DbError): HttpError {
         : new HttpError(409, 'duplicate', 'A record with these details already exists.');
     }
     case '23503':
+      if (error.message.includes('destinations_category_fkey')) {
+        return error.message.startsWith('update or delete')
+          ? new HttpError(409, 'in_use', 'Destinations still use this tag. Give them another tag first, or hide this one.')
+          : new HttpError(422, 'invalid', 'Choose a tag from the list.', { category: 'Choose a tag from the list.' });
+      }
       return new HttpError(409, 'in_use', 'This record is linked to buddy requests, so it cannot be deleted. Deactivate it instead.');
     case '23514':
     case '22P02':

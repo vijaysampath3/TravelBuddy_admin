@@ -4,9 +4,11 @@ import {
   AlertTriangle,
   BarChart3,
   Bell,
+  Building2,
   BookOpen,
   CalendarDays,
   ChevronDown,
+  Clapperboard,
   Compass,
   Headphones,
   LayoutDashboard,
@@ -16,6 +18,7 @@ import {
   MessageSquare,
   Search,
   Settings,
+  Smartphone,
   TentTree,
   UserCheck,
   UserRound,
@@ -23,7 +26,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { type AdminStats, api, type BuddyRequest, type Destination, type LocalBuddy, type Page, type Traveller } from '@/lib/adminApi';
+import { type AdminStats, api, type BuddyRequest, type Destination, type Hotel, type LocalBuddy, type Page, type Traveller } from '@/lib/adminApi';
 import { useAsync, useDebounced } from '@/lib/hooks';
 import type { SectionKey } from '@/lib/sections';
 import { BrandMark } from '@/components/BrandMark';
@@ -37,6 +40,9 @@ const navigation: NavItem[] = [
   { label: 'Local Buddies', icon: UserCheck },
   { label: 'Buddy Requests', icon: UserRound },
   { label: 'Destinations', icon: MapPin },
+  { label: 'Hotels', icon: Building2 },
+  { label: 'Reels', icon: Clapperboard },
+  { label: 'App Content', icon: Smartphone },
   { label: 'Itinerary Management', icon: CalendarDays },
   { label: 'Bookings & Trips', icon: BookOpen },
   { label: 'Live Trip Monitoring', icon: Compass },
@@ -73,17 +79,19 @@ interface SearchResult {
 
 async function searchEverything(search: string): Promise<SearchResult[]> {
   const params = { search, pageSize: 3 };
-  const [travellers, buddies, requests, destinations] = await Promise.all([
+  const [travellers, buddies, requests, destinations, hotels] = await Promise.all([
     api.get<Page<Traveller>>('/travellers', params),
     api.get<Page<LocalBuddy>>('/buddies', params),
     api.get<Page<BuddyRequest>>('/requests', params),
     api.get<Page<Destination>>('/destinations', params),
+    api.get<Page<Hotel>>('/hotels', params),
   ]);
   return [
     ...travellers.rows.map((row) => ({ key: row.uid, section: 'Travellers' as const, title: row.full_name, search: row.full_name })),
     ...buddies.rows.map((row) => ({ key: row.id, section: 'Local Buddies' as const, title: row.full_name, search: row.full_name })),
     ...requests.rows.map((row) => ({ key: row.id, section: 'Buddy Requests' as const, title: `${row.request_code} · ${row.destination_name}`, search: row.request_code })),
     ...destinations.rows.map((row) => ({ key: row.id, section: 'Destinations' as const, title: row.name, search: row.name })),
+    ...hotels.rows.map((row) => ({ key: row.id, section: 'Hotels' as const, title: row.name, search: row.name })),
   ];
 }
 

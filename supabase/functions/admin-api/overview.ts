@@ -1,6 +1,6 @@
 import { z } from 'npm:zod@3';
 import { type Context, listRows } from './context.ts';
-import { imageUrl } from './destinations.ts';
+import { placeImageUrl } from './images.ts';
 import { dbError, parse } from './http.ts';
 
 export async function getStats(ctx: Context) {
@@ -17,7 +17,7 @@ export async function getDashboard(ctx: Context) {
     ...data,
     topDestinations: data.topDestinations.map((row: { image_path: string | null }) => ({
       ...row,
-      image_url: row.image_path ? imageUrl(ctx, row.image_path) : null,
+      image_url: row.image_path ? placeImageUrl(ctx, row.image_path) : null,
     })),
   };
 }

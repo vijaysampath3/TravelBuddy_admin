@@ -69,7 +69,7 @@ export function ListSection<T>(props: ListSectionProps<T>) {
   return (
     <div>
       <SectionHeader title={props.title} {...sectionIntro[props.title]} loading={loading || preparing} onRefresh={() => void refresh()} onAdd={props.onAdd} addLabel={props.addLabel} />
-      <div className="grid gap-4 md:grid-cols-3">{props.stats.map((stat) => <SectionStat key={stat.label} {...stat} />)}</div>
+      {props.stats.length > 0 && <div className="grid gap-4 md:grid-cols-3">{props.stats.map((stat) => <SectionStat key={stat.label} {...stat} />)}</div>}
       {props.note && <p className="mt-5 rounded-xl border border-[#f2dec6] bg-[#fff7ec] px-4 py-3 text-xs font-medium leading-5 text-[#8a5d29]">{props.note}</p>}
       <div className={`mt-5 p-5 sm:p-6 ${cardClass}`}>
         <div className="mb-4 flex flex-col gap-3 md:flex-row">

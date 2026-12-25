@@ -63,13 +63,110 @@ export interface Destination {
   latitude: number;
   longitude: number;
   images: DestinationImage[];
+  /** The name of one of the map tags. */
   category: string;
+  subtitle: string | null;
+  rating_label: string | null;
+  duration_label: string | null;
+  distance_label: string | null;
+  adult_price: number | null;
+  child_price: number | null;
   best_season: string | null;
   estimated_budget: number | null;
   is_featured: boolean;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface PlaceTag {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+  places: number;
+}
+
+export interface Hotel {
+  id: string;
+  name: string;
+  address: string | null;
+  city: string;
+  latitude: number;
+  longitude: number;
+  description: string | null;
+  phone: string | null;
+  website: string | null;
+  price_per_night: number | null;
+  rating_label: string | null;
+  amenities: string[];
+  images: DestinationImage[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReelFact {
+  /** A name from lib/factIcons.ts. */
+  icon: string;
+  label: string;
+  value: string;
+}
+
+export interface Reel {
+  id: string;
+  title: string;
+  location: string;
+  description: string;
+  image_path: string;
+  image_url: string;
+  video_path: string | null;
+  video_url: string | null;
+  tags: string[];
+  facts: ReelFact[];
+  highlights: string[];
+  tips: string[];
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+export interface ContentSection {
+  key: string;
+  screen: string;
+  title: string;
+  is_visible: boolean;
+  sort_order: number;
+}
+
+export interface ContentItem {
+  id: string;
+  placement: string;
+  title: string;
+  subtitle: string | null;
+  badge_text: string | null;
+  caption: string | null;
+  slogan: string | null;
+  distance_label: string | null;
+  rating_label: string | null;
+  duration_label: string | null;
+  adult_price: number | null;
+  child_price: number | null;
+  tags: string[];
+  /** Empty for a category without a picture. */
+  image_url: string;
+  storage_path: string | null;
+  icon: string | null;
+  color: string | null;
+  link: string | null;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+export interface AppContent {
+  sections: ContentSection[];
+  items: ContentItem[];
 }
 
 export interface BuddyRequest {
@@ -216,6 +313,22 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return payload as T;
 }
 
+function uploadImage(path: string, file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  return send<DestinationImage>('POST', path, form);
+}
+
+/** Sends a video straight to storage, using a one-time link from the admin API. Returns its path. */
+async function uploadReelVideo(file: File): Promise<string> {
+  const { path, token } = await send<{ path: string; token: string }>('POST', '/reels/videos', {});
+  if (!supabase) throw new ApiError('Supabase is not configured.', 0);
+  const { error } = await supabase.storage.from('reel-media')
+    .uploadToSignedUrl(path, token, file, { contentType: 'video/mp4', cacheControl: '31536000' });
+  if (error) throw new ApiError(`The video could not be uploaded: ${error.message}`, 0);
+  return path;
+}
+
 export const api = {
   get: <T>(path: string, params: Record<string, string | number> = {}) => {
     const query = new URLSearchParams(
@@ -226,11 +339,11 @@ export const api = {
   post: <T>(path: string, body: unknown) => send<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => send<T>('PATCH', path, body),
   remove: (path: string) => send<{ deleted: true }>('DELETE', path),
-  uploadDestinationImage: (file: File) => {
-    const form = new FormData();
-    form.append('file', file);
-    return send<DestinationImage>('POST', '/destinations/images', form);
-  },
+  uploadDestinationImage: (file: File) => uploadImage('/destinations/images', file),
+  uploadHotelImage: (file: File) => uploadImage('/hotels/images', file),
+  uploadReelImage: (file: File) => uploadImage('/reels/images', file),
+  uploadReelVideo,
+  uploadContentImage: (file: File) => uploadImage('/content/images', file),
 };
 
 export const errorMessage = (error: unknown) =>

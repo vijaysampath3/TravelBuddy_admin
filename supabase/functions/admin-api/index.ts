@@ -1,9 +1,13 @@
 import * as buddies from './buddies.ts';
+import * as content from './content.ts';
 import { authenticate, type Context, firebaseUid, uuid } from './context.ts';
 import * as destinations from './destinations.ts';
 import { corsHeaders, HttpError, parse } from './http.ts';
+import * as hotels from './hotels.ts';
 import * as overview from './overview.ts';
+import * as reels from './reels.ts';
 import * as requests from './requests.ts';
+import * as tags from './tags.ts';
 import * as travellers from './travellers.ts';
 
 type Handler = (ctx: Context, id: string) => unknown;
@@ -45,6 +49,35 @@ const routes: Record<string, Handler> = {
   'GET /destinations/:id': destinations.getDestination,
   'PATCH /destinations/:id': destinations.updateDestination,
   'DELETE /destinations/:id': destinations.deleteDestination,
+
+  'GET /place-tags': tags.listTags,
+  'POST /place-tags': tags.createTag,
+  'POST /place-tags/order': tags.reorderTags,
+  'PATCH /place-tags/:id': tags.updateTag,
+  'DELETE /place-tags/:id': tags.deleteTag,
+
+  'GET /hotels': hotels.listHotels,
+  'POST /hotels': hotels.createHotel,
+  'POST /hotels/images': hotels.uploadHotelImage,
+  'GET /hotels/:id': hotels.getHotel,
+  'PATCH /hotels/:id': hotels.updateHotel,
+  'DELETE /hotels/:id': hotels.deleteHotel,
+
+  'GET /reels': reels.listReels,
+  'POST /reels': reels.createReel,
+  'POST /reels/order': reels.reorderReels,
+  'POST /reels/images': reels.uploadReelImage,
+  'POST /reels/videos': reels.startVideoUpload,
+  'PATCH /reels/:id': reels.updateReel,
+  'DELETE /reels/:id': reels.deleteReel,
+
+  'GET /content': content.getContent,
+  'POST /content': content.createItem,
+  'POST /content/images': content.uploadContentImage,
+  'POST /content/order': content.reorderItems,
+  'PATCH /content/sections': content.updateSection,
+  'PATCH /content/:id': content.updateItem,
+  'DELETE /content/:id': content.deleteItem,
 };
 
 function match(method: string, path: string): { handler: Handler; id: string } {

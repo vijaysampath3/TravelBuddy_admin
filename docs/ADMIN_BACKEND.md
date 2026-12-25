@@ -2,7 +2,7 @@
 
 The panel signs in with Supabase Auth, then sends every read and write to one Supabase Edge Function, `admin-api`. The function checks the caller's token and admin role on every request before using the project's secret key. Supabase supplies that key to the function; it is never in this repo or the browser.
 
-- Database: `supabase/migrations/20261224090000_admin_backend.sql` , `20261224160000_firebase_users.sql` and `20261224180000_app_register_role.sql`
+- Database: `supabase/migrations/20261224090000_admin_backend.sql` , `20261224160000_firebase_users.sql`, `20261224180000_app_register_role.sql`, `20261224200000_app_content.sql`, `20261224220000_places_and_hotels.sql` and `20261224230000_reels.sql`
 - API: `supabase/functions/admin-api/`
 - Browser client: `src/lib/adminApi.ts`
 
@@ -13,7 +13,7 @@ Run these from this folder. Take a database backup first (Dashboard > Database >
 ```bash
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push --remote --dry-run     # should list only the admin_backend migration
+npx supabase db push --remote --dry-run     # lists the migrations not applied yet
 npx supabase db push --remote
 npx supabase functions deploy admin-api
 npx supabase functions deploy app-role
@@ -64,11 +64,28 @@ npx supabase secrets set ADMIN_ALLOWED_ORIGINS=https://admin.example.com,http://
 | `admin_travellers` (view) | Firebase accounts marked as travellers, with their profile details but no passport details |
 | `local_buddies` | Buddy records, separate from travellers |
 | `destinations` | Destinations. The apps can read active ones |
+| `app_content_sections` | Sections of an app screen: heading, and whether it shows. The apps can read them |
+| `app_media_items` | The banners and cards in each section. The apps can read the ones that are switched on and inside their dates |
+| `place_tags` | Filter buttons above the app's Explore map. Every destination has one, by name; renaming a tag updates its destinations. Hiding a tag hides its destinations in the app |
+| `hotels` | Hotels on the app's map. The apps can read active ones |
+| `reels` | The app's Reels feed. The apps can read the ones that are switched on and inside their dates |
 | `buddy_requests` | Links a traveller, a buddy and a destination |
 | `buddy_request_history` | Written by a trigger on every status change |
 | `admin_audit_log` | Who changed what |
 
-Everything new has row level security on. Apart from reading active destinations, only the admin API has access. Images are in the public `destination-images` bucket, which only the admin API can write to.
+Everything new has row level security on. Apart from reading active destinations and live app content, only the admin API has access. Destination and hotel images are in the public `destination-images` bucket, which only the admin API can write to. App content images are in the public `app-media` bucket.
+
+### App content
+
+The mobile app's Home screen loads `app_content_sections` with its `app_media_items` when the app opens, when it comes back to the front, when Home is tapped and on pull to refresh. It keeps the last copy for offline use, and shows its built-in content until the first load. An empty or hidden section is left out.
+
+The `category` section is the row of icons. Its items use `icon` (a name from `src/lib/categoryIcons.ts`), `color`, an optional picture, and `link`: `explore`, `hotels`, `plan_trip`, `coming_soon` or `tag:<place tag id>`.
+
+The Explore map loads `place_tags`, `destinations` and `hotels` the same way. A destination without an adult price is a guide that cannot be booked. A hotel with any details beyond its name and address opens a details page.
+
+Reels work the same way. Videos and covers are in the public `reel-media` bucket (30 MB per file). The browser uploads a video straight to storage with a one-time link from the admin API. The app downloads each video once and keeps the last 20. Files with the same name as one built into the app (`reel_*.mp4`, `reel_*.jpg`) play from the app instead.
+
+The Home content that was built into the app was loaded once, from `supabase/seeds/`. For a new project, upload `supabase/seeds/app-media/` to the `app-media` bucket, change the project address in `home_content.sql` and run it. Then upload `supabase/seeds/destination-images/` to the `destination-images` bucket and run `places_and_hotels.sql`. For reels, upload the app's `assets/videos/*.mp4` and `assets/images/reel_*.jpg` to `reel-media` and run `reels.sql`. The hotel names and locations are from OpenStreetMap (ODbL).
 
 Allowed request status changes, enforced by a database trigger:
 
@@ -110,11 +127,36 @@ Lists accept `page`, `pageSize` (up to 50, default 10) and `search`, and return 
 | `GET /requests/:id` | Request and its history | |
 | `POST /requests/:id/status` | Change status | `status`, `note` (required to reject or cancel) |
 | `GET /destinations` | List destinations | `category`, `active`, `featured` |
-| `POST /destinations` | Add | `name`, `description`, `city`, `state`, `country`, `latitude`, `longitude`, `category`; optional `best_season`, `estimated_budget`, `is_featured`, `is_active`, `image_paths[]` |
+| `POST /destinations` | Add | `name`, `description`, `city`, `state`, `country`, `latitude`, `longitude`, `category` (a tag name); optional `subtitle`, `rating_label`, `duration_label`, `distance_label`, `adult_price`, `child_price`, `best_season`, `estimated_budget`, `is_featured`, `is_active`, `image_paths[]` |
 | `GET /destinations/:id` | One destination | |
 | `PATCH /destinations/:id` | Edit | Any field above |
 | `DELETE /destinations/:id` | Delete it and its images | |
 | `POST /destinations/images` | Upload an image; returns `{ path, url }` | Multipart `file`: JPG, PNG or WebP, up to 5 MB |
+| `GET /place-tags` | Tags, with the number of destinations using each | |
+| `POST /place-tags` | Add | `name`; optional `is_active` |
+| `PATCH /place-tags/:id` | Edit | Any field above |
+| `DELETE /place-tags/:id` | Delete a tag no destination uses | |
+| `POST /place-tags/order` | Reorder | `ids[]` with every tag in the new order |
+| `GET /hotels` | List hotels | `active` |
+| `POST /hotels` | Add | `name`, `city`, `latitude`, `longitude`; optional `address`, `description`, `phone`, `website`, `price_per_night`, `rating_label`, `amenities[]`, `is_active`, `image_paths[]` |
+| `GET /hotels/:id` | One hotel | |
+| `PATCH /hotels/:id` | Edit | Any field above |
+| `DELETE /hotels/:id` | Delete it and its images | |
+| `POST /hotels/images` | Upload an image; returns `{ path, url }` | Multipart `file`: JPG, PNG or WebP, up to 5 MB |
+| `GET /reels` | All reels, live or not | |
+| `POST /reels` | Add | `title`, `location`, `description`, `image_path`; optional `video_path`, `tags[]`, `facts[]` (`icon`, `label`, `value`), `highlights[]`, `tips[]`, `is_active`, `starts_at`, `ends_at` |
+| `PATCH /reels/:id` | Edit | Any field above |
+| `DELETE /reels/:id` | Delete it, its video and its cover | |
+| `POST /reels/order` | Reorder | `ids[]` with every reel in the new order |
+| `POST /reels/images` | Upload a cover; returns `{ path, url }` | Multipart `file`: JPG, PNG or WebP, up to 5 MB |
+| `POST /reels/videos` | Start a video upload; returns `{ path, token }` for Supabase Storage's `uploadToSignedUrl` | |
+| `GET /content` | App sections and all their items, live or not | |
+| `POST /content` | Add an item | `placement` (a section key), `title`, `storage_path` (for `category`: `icon` and `link` instead); optional `color`, `subtitle`, `badge_text`, `caption`, `slogan`, `distance_label`, `rating_label`, `duration_label`, `adult_price`, `child_price`, `tags[]`, `is_active`, `starts_at`, `ends_at` |
+| `PATCH /content/:id` | Edit an item | Any field above except `placement` |
+| `DELETE /content/:id` | Delete it, and its image if nothing else uses it | |
+| `POST /content/order` | Reorder a section | `placement`, `ids[]` with every item in the new order |
+| `PATCH /content/sections` | Edit a section | `key`; `title`, `is_visible` |
+| `POST /content/images` | Upload an image; returns `{ path, url }` | Multipart `file`: JPG, PNG or WebP, up to 5 MB |
 | `GET /travel-plans` | List saved travel plans | |
 | `GET /live-trips` | Accepted requests under way today | |
 

@@ -5,6 +5,9 @@ export type SectionKey =
   | 'Local Buddies'
   | 'Buddy Requests'
   | 'Destinations'
+  | 'Hotels'
+  | 'Reels'
+  | 'App Content'
   | 'Itinerary Management'
   | 'Bookings & Trips'
   | 'Live Trip Monitoring'
@@ -19,7 +22,10 @@ export const sectionIntro: Record<Exclude<SectionKey, 'Dashboard' | 'Live Trip M
   Travellers: { eyebrow: 'People & profiles', description: 'Find traveller profiles, keep details up to date and manage account access.' },
   'Local Buddies': { eyebrow: 'Community partners', description: 'Review your trusted local network and keep every buddy profile up to date.' },
   'Buddy Requests': { eyebrow: 'Matching inbox', description: 'Route traveller requests to the right local expert and track every response.' },
-  Destinations: { eyebrow: 'Places people love', description: 'Curate the destinations travellers can choose from.' },
+  Destinations: { eyebrow: 'Places people love', description: 'Add and edit the places on the Explore map in the app, and the tags that group them.' },
+  Hotels: { eyebrow: 'Places to stay', description: 'Add hotels to the map in the app, with photos, prices and contact details.' },
+  Reels: { eyebrow: 'Mobile app', description: 'Add and edit the short videos travellers swipe through in the app.' },
+  'App Content': { eyebrow: 'Mobile app', description: 'Change the banners, cards, images and headings travellers see in the app. The app picks up changes by itself.' },
   'Itinerary Management': { eyebrow: 'Trip planning', description: 'Build thoughtful itineraries and make sure every trip detail is ready to go.' },
   'Bookings & Trips': { eyebrow: 'Travel operations', description: 'See the travel plans travellers have saved in the app.' },
   'SOS & Emergency': { eyebrow: 'Safety center', description: 'Resolve safety alerts with clarity and keep a calm record of every response.' },

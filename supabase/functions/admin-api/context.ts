@@ -110,6 +110,11 @@ export const optionalText = (max = 120) =>
   z.string().trim().max(max, `Use at most ${max} characters.`).nullish()
     .transform((value) => (value === undefined ? undefined : value || null));
 
+export const price = z.number({ invalid_type_error: 'Price must be a number.' }).int('Use a whole number.')
+  .min(0, 'Price cannot be negative.').max(9999999, 'Price is too large.').nullable().optional();
+
+export const dateTime = z.string().datetime({ offset: true, message: 'Enter a valid date and time.' }).nullable().optional();
+
 export const phone = z.string().trim()
   .regex(/^\+?[0-9][0-9 ()-]{6,19}$/, 'Enter a valid phone number.');
 
