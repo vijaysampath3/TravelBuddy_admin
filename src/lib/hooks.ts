@@ -35,11 +35,14 @@ export function useAsync<T>(key: string, load: () => Promise<T>) {
   return { ...state, reload };
 }
 
-/** Calls `refresh` every `intervalMs` while the tab is visible, and when it becomes visible again. */
-export function useAutoRefresh(refresh: () => unknown, intervalMs = 30000) {
+/**
+ * Calls `refresh` every `intervalMs` while the tab is visible, and when it becomes visible again.
+ * With `inBackground` it also runs while the tab is hidden, though browsers may slow it down.
+ */
+export function useAutoRefresh(refresh: () => unknown, intervalMs = 30000, inBackground = false) {
   useEffect(() => {
     const run = () => {
-      if (document.visibilityState === 'visible') refresh();
+      if (inBackground || document.visibilityState === 'visible') refresh();
     };
     const timer = window.setInterval(run, intervalMs);
     document.addEventListener('visibilitychange', run);
@@ -47,7 +50,7 @@ export function useAutoRefresh(refresh: () => unknown, intervalMs = 30000) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', run);
     };
-  }, [refresh, intervalMs]);
+  }, [refresh, intervalMs, inBackground]);
 }
 
 export function useDebounced<T>(value: T, delayMs = 300): T {

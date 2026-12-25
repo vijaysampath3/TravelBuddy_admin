@@ -28,6 +28,8 @@ interface TripMapProps {
   trips: MonitoredTrip[];
   selectedTripId: string;
   focus: MapFocus;
+  /** How close to go when showing a single trip. */
+  focusZoom?: number;
   onSelectTrip: (id: string) => void;
   onStatusChange: (status: MapStatus) => void;
 }
@@ -36,7 +38,7 @@ function boundsOf(trips: MonitoredTrip[]): LngLatBounds {
   return trips.reduce((bounds, trip) => bounds.extend(trip.position), new LngLatBounds());
 }
 
-export default function TripMap({ trips, selectedTripId, focus, onSelectTrip, onStatusChange }: TripMapProps) {
+export default function TripMap({ trips, selectedTripId, focus, focusZoom = 11, onSelectTrip, onStatusChange }: TripMapProps) {
   const container = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
 
@@ -109,11 +111,11 @@ export default function TripMap({ trips, selectedTripId, focus, onSelectTrip, on
 
     const target = trips.find((trip) => trip.id === focus.tripId);
     if (target) {
-      map.flyTo({ center: target.position, zoom: 11 });
+      map.flyTo({ center: target.position, zoom: focusZoom });
     } else if (trips.length > 0) {
       map.fitBounds(boundsOf(trips), { padding: 60, maxZoom: 11 });
     }
-  }, [focus, trips]);
+  }, [focus, focusZoom, trips]);
 
   // MapLibre's stylesheet forces `position: relative` on this element, so size it rather than position it.
   return <div ref={container} className="h-full w-full" />;

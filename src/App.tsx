@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, Siren } from 'lucide-react';
 import { type AdminStats, api, errorMessage } from '@/lib/adminApi';
 import { useAsync, useAutoRefresh } from '@/lib/hooks';
 import type { SectionKey } from '@/lib/sections';
@@ -18,6 +18,7 @@ import { SettingsSection, TravelPlansSection, UnconnectedSection } from '@/secti
 import NewUsersSection from '@/sections/NewUsersSection';
 import ReelsSection from '@/sections/ReelsSection';
 import RequestsSection from '@/sections/RequestsSection';
+import SosSection from '@/sections/SosSection';
 import type { SectionProps } from '@/sections/shared';
 import TravellersSection from '@/sections/TravellersSection';
 
@@ -46,7 +47,7 @@ function AdminPanel({ email }: { email: string }) {
   // `visit` remounts a section when search opens the one already showing.
   const [view, setView] = useState<{ section: SectionKey; search: string; visit: number }>({ section: 'Dashboard', search: '', visit: 0 });
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { data: stats, reload } = useAsync('stats', () => api.get<AdminStats>('/stats'));
+  const { data: stats, error: statsError, reload } = useAsync('stats', () => api.get<AdminStats>('/stats'));
   const [syncError, setSyncError] = useState('');
   // Picks up new Firebase sign-ups when the panel opens. New Users also has a button for it.
   useEffect(() => {
@@ -63,7 +64,17 @@ function AdminPanel({ email }: { email: string }) {
       active = false;
     };
   }, [reload]);
-  useAutoRefresh(reload);
+  // Also runs while the tab is in the background, so an SOS alert is not missed.
+  useAutoRefresh(reload, 15000, true);
+  const activeSos = stats?.activeSos ?? 0;
+  useEffect(() => {
+    if (!activeSos) return undefined;
+    const title = document.title;
+    document.title = `(${activeSos}) SOS ALERT`;
+    return () => {
+      document.title = title;
+    };
+  }, [activeSos]);
 
   const navigate = useCallback((section: SectionKey, search = '') => {
     setView((current) => ({ section, search, visit: current.visit + 1 }));
@@ -77,10 +88,18 @@ function AdminPanel({ email }: { email: string }) {
         <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#fff0dd] opacity-70 blur-3xl" />
         <div className="absolute right-0 top-0 h-96 w-[36rem] bg-[radial-gradient(ellipse_at_top_right,_#fff0d8_0%,_transparent_68%)]" />
       </div>
-      <Sidebar activeSection={view.section} setActiveSection={navigate} counts={{ 'New Users': stats?.unassignedUsers, 'Buddy Requests': stats?.pendingRequests }} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar activeSection={view.section} setActiveSection={navigate} counts={{ 'SOS & Emergency': stats ? activeSos + (stats.acknowledgedSos ?? 0) : undefined, 'New Users': stats?.unassignedUsers, 'Buddy Requests': stats?.pendingRequests }} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="relative lg:pl-[250px]">
         <Topbar stats={stats} onNavigate={navigate} onMenu={() => setSidebarOpen(true)} onSignOut={async () => { await supabase?.auth.signOut(); }} email={email} />
+        {activeSos > 0 && (
+          <button type="button" role="alert" onClick={() => navigate('SOS & Emergency')} className="sticky top-[76px] z-10 flex w-full items-center gap-3 bg-[#c4281f] px-4 py-3 text-left text-sm font-bold text-white hover:bg-[#a92018] sm:px-7 lg:px-9 xl:px-11">
+            <Siren className="h-5 w-5 shrink-0 animate-pulse" />
+            <span className="flex-1">{activeSos === 1 ? 'Someone has raised an SOS alert' : `${activeSos} SOS alerts`} and nobody has responded yet.</span>
+            <span className="shrink-0 underline underline-offset-2">Open</span>
+          </button>
+        )}
         <main key={view.visit} className="px-4 pb-10 pt-5 sm:px-7 lg:px-9 xl:px-11">
+          {statsError && <div className="mb-5"><ErrorNote message={`New SOS alerts may not show, because the panel could not refresh: ${statsError}`} onRetry={refreshStats} /></div>}
           {syncError && <div className="mb-5"><ErrorNote message={`Users could not be updated from Firebase: ${syncError}`} /></div>}
           <Section section={view.section} email={email} onNavigate={navigate} stats={stats} initialSearch={view.search} onChanged={refreshStats} />
         </main>
@@ -102,6 +121,7 @@ function Section({ section, email, onNavigate, ...props }: SectionProps & { sect
     case 'App Content': return <AppContentSection />;
     case 'Bookings & Trips': return <TravelPlansSection {...props} />;
     case 'Live Trip Monitoring': return <LiveTripsSection />;
+    case 'SOS & Emergency': return <SosSection {...props} />;
     case 'Reports & Analytics': return <ReportsSection />;
     case 'Settings': return <SettingsSection email={email} />;
     default: return <UnconnectedSection title={section} />;

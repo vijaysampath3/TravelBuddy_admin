@@ -1,11 +1,7 @@
 // Called by the mobile app after sign-in to record whether the person used the Traveller or the
 // Buddy portal. The first choice is kept; after that only an admin can change it.
-import { createRemoteJWKSet, jwtVerify } from 'npm:jose@5';
+import { verifyFirebaseToken } from '../_shared/firebaseToken.ts';
 import { serviceClient } from '../_shared/serviceClient.ts';
-
-const firebaseKeys = createRemoteJWKSet(
-  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
-);
 
 const headers = {
   'Content-Type': 'application/json',
@@ -16,28 +12,11 @@ const headers = {
 };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers });
 
-async function verify(token: string) {
-  const projectId = JSON.parse(Deno.env.get('FIREBASE_SERVICE_ACCOUNT') ?? '{}').project_id;
-  if (!projectId) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set.');
-  try {
-    const { payload } = await jwtVerify(token, firebaseKeys, {
-      issuer: `https://securetoken.google.com/${projectId}`,
-      audience: projectId,
-      algorithms: ['RS256'],
-    });
-    return payload.sub ? payload : null;
-  } catch (error) {
-    console.warn('Rejected token', (error as { code?: string }).code);
-    return null;
-  }
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (req.method !== 'POST') return reply(405, { error: 'Use POST.' });
   try {
-    const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
-    const user = token ? await verify(token) : null;
+    const user = await verifyFirebaseToken(req);
     if (!user) return reply(401, { error: 'Sign in to continue.' });
 
     const body = await req.json().catch(() => null);

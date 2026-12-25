@@ -2,7 +2,7 @@
 
 The panel signs in with Supabase Auth, then sends every read and write to one Supabase Edge Function, `admin-api`. The function checks the caller's token and admin role on every request before using the project's secret key. Supabase supplies that key to the function; it is never in this repo or the browser.
 
-- Database: `supabase/migrations/20261224090000_admin_backend.sql` , `20261224160000_firebase_users.sql`, `20261224180000_app_register_role.sql`, `20261224200000_app_content.sql`, `20261224220000_places_and_hotels.sql` and `20261224230000_reels.sql`
+- Database: `supabase/migrations/20261224090000_admin_backend.sql` , `20261224160000_firebase_users.sql`, `20261224180000_app_register_role.sql`, `20261224200000_app_content.sql`, `20261224220000_places_and_hotels.sql`, `20261224230000_reels.sql` and `20261225090000_sos_alerts.sql`
 - API: `supabase/functions/admin-api/`
 - Browser client: `src/lib/adminApi.ts`
 
@@ -17,6 +17,7 @@ npx supabase db push --remote --dry-run     # lists the migrations not applied y
 npx supabase db push --remote
 npx supabase functions deploy admin-api
 npx supabase functions deploy app-role
+npx supabase functions deploy app-sos
 ```
 
 To make an account an admin, run this in the SQL Editor, then choose "Check again" in the panel or sign in again:
@@ -71,6 +72,7 @@ npx supabase secrets set ADMIN_ALLOWED_ORIGINS=https://admin.example.com,http://
 | `reels` | The app's Reels feed. The apps can read the ones that are switched on and inside their dates |
 | `buddy_requests` | Links a traveller, a buddy and a destination |
 | `buddy_request_history` | Written by a trigger on every status change |
+| `sos_alerts` | Emergency alerts from the app, with the latest position. One open alert per person. The panel reads the `admin_sos_alerts` view |
 | `admin_audit_log` | Who changed what |
 
 Everything new has row level security on. Apart from reading active destinations and live app content, only the admin API has access. Destination and hotel images are in the public `destination-images` bucket, which only the admin API can write to. App content images are in the public `app-media` bucket.
@@ -83,9 +85,9 @@ The `category` section is the row of icons. Its items use `icon` (a name from `s
 
 The Explore map loads `place_tags`, `destinations` and `hotels` the same way. A destination without an adult price is a guide that cannot be booked. A hotel with any details beyond its name and address opens a details page.
 
-Reels work the same way. Videos and covers are in the public `reel-media` bucket (30 MB per file). The browser uploads a video straight to storage with a one-time link from the admin API. The app downloads each video once and keeps the last 20. Files with the same name as one built into the app (`reel_*.mp4`, `reel_*.jpg`) play from the app instead.
+Reels work the same way. Videos and covers are in the public `reel-media` bucket (30 MB per file). The browser uploads a video straight to storage with a one-time link from the admin API. The app downloads each video once and keeps the last 20. Covers with the same name as one built into the app (`reel_*.jpg`) are shown from the app instead. The videos are only in the bucket, so do not delete them there.
 
-The Home content that was built into the app was loaded once, from `supabase/seeds/`. For a new project, upload `supabase/seeds/app-media/` to the `app-media` bucket, change the project address in `home_content.sql` and run it. Then upload `supabase/seeds/destination-images/` to the `destination-images` bucket and run `places_and_hotels.sql`. For reels, upload the app's `assets/videos/*.mp4` and `assets/images/reel_*.jpg` to `reel-media` and run `reels.sql`. The hotel names and locations are from OpenStreetMap (ODbL).
+The Home content that was built into the app was loaded once, from `supabase/seeds/`. For a new project, upload `supabase/seeds/app-media/` to the `app-media` bucket, change the project address in `home_content.sql` and run it. Then upload `supabase/seeds/destination-images/` to the `destination-images` bucket and run `places_and_hotels.sql`. For reels, copy the five `reel_*.mp4` videos from an existing project's `reel-media` bucket, and the app's `assets/images/reel_*.jpg`, to `reel-media` and run `reels.sql`. The hotel names and locations are from OpenStreetMap (ODbL).
 
 Allowed request status changes, enforced by a database trigger:
 
@@ -126,6 +128,9 @@ Lists accept `page`, `pageSize` (up to 50, default 10) and `search`, and return 
 | `POST /requests` | Create | `traveller_id`, `buddy_id`, `destination_id`, `start_date`, `end_date`, `group_size`, optional `message` |
 | `GET /requests/:id` | Request and its history | |
 | `POST /requests/:id/status` | Change status | `status`, `note` (required to reject or cancel) |
+| `GET /sos` | List SOS alerts | `status` (`active`, `acknowledged`, `resolved`, `cancelled`) |
+| `GET /sos/:id` | One alert, with its latest position | |
+| `POST /sos/:id/status` | Respond to an alert | `status` (`acknowledged`, `resolved`), `note` |
 | `GET /destinations` | List destinations | `category`, `active`, `featured` |
 | `POST /destinations` | Add | `name`, `description`, `city`, `state`, `country`, `latitude`, `longitude`, `category` (a tag name); optional `subtitle`, `rating_label`, `duration_label`, `distance_label`, `adult_price`, `child_price`, `best_season`, `estimated_budget`, `is_featured`, `is_active`, `image_paths[]` |
 | `GET /destinations/:id` | One destination | |
@@ -163,6 +168,15 @@ Lists accept `page`, `pageSize` (up to 50, default 10) and `search`, and return 
 ### `app-role` (for the mobile app)
 
 `POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/app-role` with `{ "role": "traveller" }` or `{ "role": "buddy" }` and `Authorization: Bearer <Firebase ID token>`. The app calls it after sign-in. It returns the saved role; the first choice is kept, and `null` means an admin needs to sort the account.
+
+### `app-sos` (for the mobile app)
+
+`POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/app-sos` with `Authorization: Bearer <Firebase ID token>`.
+
+- `{ "action": "report", "id": "<uuid made by the app>", "position": { "latitude", "longitude", "accuracy", "at" }, "name", "phone", "emergency_name", "emergency_phone" }` raises the alert, or updates its position. Everything except `action` and `id` is optional. It returns `{ id, code, status }`. The app repeats it about every 15 seconds while it is open, and stops when `status` is `resolved` or `cancelled`.
+- `{ "action": "cancel" }` closes the person's open alert as cancelled.
+
+The panel checks for new alerts every 15 seconds. Nothing is sent by email, SMS or push, so an alert is only noticed while the panel is open.
 
 ### Errors
 

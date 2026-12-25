@@ -7,6 +7,7 @@ import * as hotels from './hotels.ts';
 import * as overview from './overview.ts';
 import * as reels from './reels.ts';
 import * as requests from './requests.ts';
+import * as sos from './sos.ts';
 import * as tags from './tags.ts';
 import * as travellers from './travellers.ts';
 
@@ -42,6 +43,10 @@ const routes: Record<string, Handler> = {
   'POST /requests': requests.createRequest,
   'GET /requests/:id': requests.getRequest,
   'POST /requests/:id/status': requests.setRequestStatus,
+
+  'GET /sos': sos.listSos,
+  'GET /sos/:id': sos.getSos,
+  'POST /sos/:id/status': sos.setSosStatus,
 
   'GET /destinations': destinations.listDestinations,
   'POST /destinations': destinations.createDestination,

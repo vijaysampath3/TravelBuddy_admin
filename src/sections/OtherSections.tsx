@@ -28,11 +28,10 @@ export function TravelPlansSection({ stats, initialSearch, onChanged }: SectionP
   );
 }
 
-type UnconnectedTitle = 'Itinerary Management' | 'SOS & Emergency' | 'Reviews & Feedback' | 'Support Team';
+type UnconnectedTitle = 'Itinerary Management' | 'Reviews & Feedback' | 'Support Team';
 
 const MISSING: Record<UnconnectedTitle, string> = {
   'Itinerary Management': 'Itineraries are not stored in Supabase yet.',
-  'SOS & Emergency': 'SOS alerts raised in the mobile app are not sent to Supabase, so they will not appear here. Do not rely on this page for emergencies.',
   'Reviews & Feedback': 'Reviews are not stored in Supabase yet.',
   'Support Team': 'Support conversations are not stored in Supabase yet.',
 };

@@ -227,6 +227,29 @@ export interface RequestDetails {
   history: RequestHistoryEntry[];
 }
 
+export type SosStatus = 'active' | 'acknowledged' | 'resolved' | 'cancelled';
+
+export interface SosAlert {
+  id: string;
+  alert_code: string;
+  user_uid: string;
+  person_name: string;
+  person_email: string | null;
+  person_phone: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  accuracy_m: number | null;
+  located_at: string | null;
+  status: SosStatus;
+  note: string | null;
+  acknowledged_at: string | null;
+  closed_at: string | null;
+  last_seen_at: string;
+  created_at: string;
+}
+
 export interface AdminStats {
   travellers: number;
   activeTravellers: number;
@@ -246,6 +269,9 @@ export interface AdminStats {
   flexiblePlans: number;
   activeUsers: number;
   unassignedUsers: number;
+  sosAlerts: number;
+  activeSos: number;
+  acknowledgedSos: number;
 }
 
 export interface SeriesPoint {

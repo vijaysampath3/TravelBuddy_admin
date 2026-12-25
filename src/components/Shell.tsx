@@ -121,8 +121,10 @@ export function Topbar({ stats, onNavigate, onMenu, onSignOut, email }: { stats:
   const pendingRequests = stats?.pendingRequests ?? 0;
   const pendingBuddies = stats?.pendingBuddies ?? 0;
   const unassigned = stats?.unassignedUsers ?? 0;
-  const total = pendingRequests + pendingBuddies + unassigned;
+  const activeSos = stats?.activeSos ?? 0;
+  const total = activeSos + pendingRequests + pendingBuddies + unassigned;
   const notifications: { section: SectionKey; text: string }[] = [];
+  if (activeSos) notifications.push({ section: 'SOS & Emergency', text: `SOS alerts waiting for a response: ${activeSos}` });
   if (unassigned) notifications.push({ section: 'New Users', text: `New app users to sort: ${unassigned}` });
   if (pendingRequests) notifications.push({ section: 'Buddy Requests', text: `Buddy requests waiting for a response: ${pendingRequests}` });
   if (pendingBuddies) notifications.push({ section: 'Local Buddies', text: `Local buddies awaiting verification: ${pendingBuddies}` });

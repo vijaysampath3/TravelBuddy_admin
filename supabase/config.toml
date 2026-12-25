@@ -6,3 +6,7 @@ verify_jwt = true
 [functions.app-role]
 # The mobile app signs in with Firebase, so the function verifies the Firebase token itself.
 verify_jwt = false
+
+[functions.app-sos]
+# Same as app-role.
+verify_jwt = false

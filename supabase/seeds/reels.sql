@@ -1,6 +1,6 @@
--- The reels that are also built into the app. Run once, after uploading the app's assets/videos/*.mp4 and
--- assets/images/reel_*.jpg to the reel-media bucket.
--- Does nothing if there are any reels. The app plays its built-in copy of these files, matched by name.
+-- The reels that are also built into the app. Run once, after copying the reel_*.mp4 videos from an
+-- existing project and the app's assets/images/reel_*.jpg to the reel-media bucket.
+-- Does nothing if there are any reels. The app shows its built-in copy of the covers, matched by name.
 insert into public.reels
   (sort_order, title, location, description, image_path, video_path, tags, facts, highlights, tips)
 select * from (values
