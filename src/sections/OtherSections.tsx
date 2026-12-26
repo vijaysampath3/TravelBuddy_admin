@@ -16,7 +16,7 @@ export function TravelPlansSection({ stats, initialSearch, onChanged }: SectionP
         { value: stats?.planTravellers, label: 'Travellers with a plan', note: 'Unique travellers' },
         { value: stats?.flexiblePlans, label: 'Flexible dates', note: 'Plans without fixed dates' },
       ]}
-      note="These are the travel plans saved by the mobile app. The app does not store bookings in Supabase yet, so none appear here."
+      note="These are the preferences travellers save when they sign up. Trips they have booked are under Booked trips."
       searchPlaceholder="Search by traveller or duration" emptyText="No travel plans yet." rowKey={(row) => row.id}
       renderRow={(row) => (
         <>
@@ -28,10 +28,9 @@ export function TravelPlansSection({ stats, initialSearch, onChanged }: SectionP
   );
 }
 
-type UnconnectedTitle = 'Itinerary Management' | 'Reviews & Feedback' | 'Support Team';
+type UnconnectedTitle = 'Reviews & Feedback' | 'Support Team';
 
 const MISSING: Record<UnconnectedTitle, string> = {
-  'Itinerary Management': 'Itineraries are not stored in Supabase yet.',
   'Reviews & Feedback': 'Reviews are not stored in Supabase yet.',
   'Support Team': 'Support conversations are not stored in Supabase yet.',
 };

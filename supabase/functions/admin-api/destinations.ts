@@ -15,7 +15,7 @@ const destinationBody = z.object({
   country: requiredText('Country'),
   latitude: coordinate('Latitude', 90),
   longitude: coordinate('Longitude', 180),
-  category: requiredText('Tag', 24),
+  category: requiredText('Category', 24),
   subtitle: optionalText(60),
   rating_label: optionalText(15),
   duration_label: optionalText(30),

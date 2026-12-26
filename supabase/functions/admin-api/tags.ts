@@ -4,7 +4,7 @@ import { dbError, HttpError, notFound, parse, readJson } from './http.ts';
 
 const tagBody = z.object({
   // The map always has these two buttons itself.
-  name: requiredText('Tag', 24)
+  name: requiredText('Category', 24)
     .refine((name) => !['all', 'hotels'].includes(name.toLowerCase()), 'The map already has a button with this name.'),
   is_active: z.boolean().optional(),
 }).strict();
@@ -32,7 +32,7 @@ export async function updateTag(ctx: Context, id: string) {
   if (Object.keys(patch).length === 0) throw new HttpError(422, 'invalid', 'Nothing to change.');
   const { data, error } = await ctx.db.from('place_tags').update(patch).eq('id', id).select().maybeSingle();
   if (error) throw dbError(error);
-  if (!data) throw notFound('This tag');
+  if (!data) throw notFound('This category');
   await audit(ctx, 'update', 'place_tag', id, patch);
   return data;
 }
@@ -40,7 +40,7 @@ export async function updateTag(ctx: Context, id: string) {
 export async function deleteTag(ctx: Context, id: string) {
   const { data, error } = await ctx.db.from('place_tags').delete().eq('id', id).select('name').maybeSingle();
   if (error) throw dbError(error);
-  if (!data) throw notFound('This tag');
+  if (!data) throw notFound('This category');
   await audit(ctx, 'delete', 'place_tag', id, { name: data.name });
   return { deleted: true };
 }

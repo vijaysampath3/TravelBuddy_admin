@@ -2,7 +2,7 @@
 
 The panel signs in with Supabase Auth, then sends every read and write to one Supabase Edge Function, `admin-api`. The function checks the caller's token and admin role on every request before using the project's secret key. Supabase supplies that key to the function; it is never in this repo or the browser.
 
-- Database: `supabase/migrations/20261224090000_admin_backend.sql` , `20261224160000_firebase_users.sql`, `20261224180000_app_register_role.sql`, `20261224200000_app_content.sql`, `20261224220000_places_and_hotels.sql`, `20261224230000_reels.sql` and `20261225090000_sos_alerts.sql`
+- Database: `supabase/migrations/20261224090000_admin_backend.sql` , `20261224160000_firebase_users.sql`, `20261224180000_app_register_role.sql`, `20261224200000_app_content.sql`, `20261224220000_places_and_hotels.sql`, `20261224230000_reels.sql`, `20261225090000_sos_alerts.sql` and `20261226090000_trip_bookings.sql`
 - API: `supabase/functions/admin-api/`
 - Browser client: `src/lib/adminApi.ts`
 
@@ -18,6 +18,7 @@ npx supabase db push --remote
 npx supabase functions deploy admin-api
 npx supabase functions deploy app-role
 npx supabase functions deploy app-sos
+npx supabase functions deploy app-bookings
 ```
 
 To make an account an admin, run this in the SQL Editor, then choose "Check again" in the panel or sign in again:
@@ -73,6 +74,7 @@ npx supabase secrets set ADMIN_ALLOWED_ORIGINS=https://admin.example.com,http://
 | `buddy_requests` | Links a traveller, a buddy and a destination |
 | `buddy_request_history` | Written by a trigger on every status change |
 | `sos_alerts` | Emergency alerts from the app, with the latest position. One open alert per person. The panel reads the `admin_sos_alerts` view |
+| `trip_bookings` | Trips booked in the app. `payment_status` stays `not_collected` until a payment gateway is connected; the prices come from the app and are not checked. The panel reads the `admin_trip_bookings` view |
 | `admin_audit_log` | Who changed what |
 
 Everything new has row level security on. Apart from reading active destinations and live app content, only the admin API has access. Destination and hotel images are in the public `destination-images` bucket, which only the admin API can write to. App content images are in the public `app-media` bucket.
@@ -81,7 +83,7 @@ Everything new has row level security on. Apart from reading active destinations
 
 The mobile app's Home screen loads `app_content_sections` with its `app_media_items` when the app opens, when it comes back to the front, when Home is tapped and on pull to refresh. It keeps the last copy for offline use, and shows its built-in content until the first load. An empty or hidden section is left out.
 
-The `category` section is the row of icons. Its items use `icon` (a name from `src/lib/categoryIcons.ts`), `color`, an optional picture, and `link`: `explore`, `hotels`, `plan_trip`, `coming_soon` or `tag:<place tag id>`.
+The `category` section is the row of icons. Its items use `icon` (a name from `src/lib/categoryIcons.ts`), `color`, an optional picture, and `link`: `explore`, `hotels`, `plan_trip`, `my_plans`, `coming_soon` or `tag:<place tag id>`.
 
 The Explore map loads `place_tags`, `destinations` and `hotels` the same way. A destination without an adult price is a guide that cannot be booked. A hotel with any details beyond its name and address opens a details page.
 
@@ -162,6 +164,7 @@ Lists accept `page`, `pageSize` (up to 50, default 10) and `search`, and return 
 | `POST /content/order` | Reorder a section | `placement`, `ids[]` with every item in the new order |
 | `PATCH /content/sections` | Edit a section | `key`; `title`, `is_visible` |
 | `POST /content/images` | Upload an image; returns `{ path, url }` | Multipart `file`: JPG, PNG or WebP, up to 5 MB |
+| `GET /bookings` | List booked trips | `timing` (`upcoming`, `past`, `undated`) |
 | `GET /travel-plans` | List saved travel plans | |
 | `GET /live-trips` | Accepted requests under way today | |
 
@@ -177,6 +180,13 @@ Lists accept `page`, `pageSize` (up to 50, default 10) and `search`, and return 
 - `{ "action": "cancel" }` closes the person's open alert as cancelled.
 
 The panel checks for new alerts every 15 seconds. Nothing is sent by email, SMS or push, so an alert is only noticed while the panel is open.
+
+### `app-bookings` (for the mobile app)
+
+`POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/app-bookings` with `Authorization: Bearer <Firebase ID token>`.
+
+- `{ "action": "create", "booking": { ... } }` saves a trip and returns `{ booking }` with its `booking_code`. The app makes the `id`, so sending the same booking again does not book twice. See `requestBody` in the function for the fields.
+- `{ "action": "list" }` returns `{ bookings }`: the person's own trips, newest first.
 
 ### Errors
 

@@ -67,7 +67,7 @@ function DestinationForm({ destination, tags, onClose, onSaved }: { destination:
     <FormModal title={destination ? 'Edit destination' : 'Add destination'} submitLabel={destination ? 'Save changes' : 'Add destination'} saving={saving} error={error} disabled={missing} onSubmit={save} onClose={onClose}>
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Destination name" required error={fields.name}><input {...bind('name')} /></FormField>
-        <FormField label="Map tag" required error={fields.category} hint="Add more under Map tags, below the list."><select {...bind('category')}><option value="">Choose a tag</option>{tags.map((tag) => <option key={tag.id}>{tag.name}</option>)}</select></FormField>
+        <FormField label="Category" required error={fields.category} hint="Add more under Categories, below the list."><select {...bind('category')}><option value="">Choose a category</option>{tags.map((tag) => <option key={tag.id}>{tag.name}</option>)}</select></FormField>
         <FormField label="Short line" wide error={fields.subtitle} hint="Shown under the name on the map card."><input {...bind('subtitle')} maxLength={60} placeholder="Golden Sands • Hidden Cove" /></FormField>
         <FormField label="Description" required wide error={fields.description}><textarea {...bind('description')} rows={3} maxLength={4000} /></FormField>
         <FormField label="City" required error={fields.city}><input {...bind('city')} /></FormField>
@@ -159,7 +159,7 @@ export default function DestinationsSection({ stats, initialSearch, onChanged }:
         ]}
         searchPlaceholder="Search by name or location"
         filters={[
-          { name: 'category', label: 'All tags', options: (tags ?? []).map((tag) => ({ value: tag.name, label: tag.name })) },
+          { name: 'category', label: 'All categories', options: (tags ?? []).map((tag) => ({ value: tag.name, label: tag.name })) },
           { name: 'active', label: 'All statuses', options: [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }] },
         ]}
         emptyText="No destinations yet. Add the first one with Add new." rowKey={(row) => row.id}

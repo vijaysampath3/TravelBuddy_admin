@@ -75,6 +75,7 @@ const LINKS = [
   { value: 'explore', label: 'Explore map: all places' },
   { value: 'hotels', label: 'Explore map: hotels' },
   { value: 'plan_trip', label: 'Plan a Trip' },
+  { value: 'my_plans', label: 'My Plans: booked trips' },
   { value: 'coming_soon', label: 'A "coming soon" message' },
 ];
 const linkLabel = (link: string | null, tags: PlaceTag[]) =>

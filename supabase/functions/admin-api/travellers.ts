@@ -118,7 +118,7 @@ export async function deleteTraveller(ctx: Context, uid: string) {
   } catch (caught) {
     if (caught instanceof HttpError && caught.status === 404) return { deleted: true };
     throw new HttpError(502, 'firebase_error',
-      'Their records were deleted, but Firebase did not delete the login. They will reappear under New Users. Mark them as a traveller to try again.');
+      'Their records were deleted, but Firebase did not delete the login. Delete it in the Firebase console, under Authentication.');
   }
   return { deleted: true };
 }

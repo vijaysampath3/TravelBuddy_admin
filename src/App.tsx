@@ -6,16 +6,16 @@ import { useAsync, useAutoRefresh } from '@/lib/hooks';
 import type { SectionKey } from '@/lib/sections';
 import { supabase } from '@/lib/supabase';
 import { AuthScreen } from '@/components/AuthScreen';
-import { Sidebar, Topbar } from '@/components/Shell';
+import { BuddyTabs, Sidebar, Topbar } from '@/components/Shell';
 import { ErrorNote, ToastProvider } from '@/components/ui';
 import AppContentSection from '@/sections/AppContentSection';
+import BookingsSection from '@/sections/BookingsSection';
 import BuddiesSection from '@/sections/BuddiesSection';
 import { Dashboard, ReportsSection } from '@/sections/DashboardSection';
 import DestinationsSection from '@/sections/DestinationsSection';
 import HotelsSection from '@/sections/HotelsSection';
 import LiveTripsSection from '@/sections/LiveTripsSection';
-import { SettingsSection, TravelPlansSection, UnconnectedSection } from '@/sections/OtherSections';
-import NewUsersSection from '@/sections/NewUsersSection';
+import { SettingsSection, UnconnectedSection } from '@/sections/OtherSections';
 import ReelsSection from '@/sections/ReelsSection';
 import RequestsSection from '@/sections/RequestsSection';
 import SosSection from '@/sections/SosSection';
@@ -49,7 +49,7 @@ function AdminPanel({ email }: { email: string }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { data: stats, error: statsError, reload } = useAsync('stats', () => api.get<AdminStats>('/stats'));
   const [syncError, setSyncError] = useState('');
-  // Picks up new Firebase sign-ups when the panel opens. New Users also has a button for it.
+  // Picks up new Firebase sign-ups when the panel opens. Travellers also does it on refresh.
   useEffect(() => {
     let active = true;
     api.post('/app-users/sync', {}).then(
@@ -80,6 +80,7 @@ function AdminPanel({ email }: { email: string }) {
     setView((current) => ({ section, search, visit: current.visit + 1 }));
     window.scrollTo(0, 0);
   }, []);
+  const counts = { 'SOS & Emergency': stats ? activeSos + (stats.acknowledgedSos ?? 0) : undefined, 'Buddy Requests': stats?.pendingRequests };
   const refreshStats = useCallback(() => void reload(), [reload]);
 
   return (
@@ -88,7 +89,7 @@ function AdminPanel({ email }: { email: string }) {
         <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#fff0dd] opacity-70 blur-3xl" />
         <div className="absolute right-0 top-0 h-96 w-[36rem] bg-[radial-gradient(ellipse_at_top_right,_#fff0d8_0%,_transparent_68%)]" />
       </div>
-      <Sidebar activeSection={view.section} setActiveSection={navigate} counts={{ 'SOS & Emergency': stats ? activeSos + (stats.acknowledgedSos ?? 0) : undefined, 'New Users': stats?.unassignedUsers, 'Buddy Requests': stats?.pendingRequests }} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar activeSection={view.section} setActiveSection={navigate} counts={counts} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="relative lg:pl-[250px]">
         <Topbar stats={stats} onNavigate={navigate} onMenu={() => setSidebarOpen(true)} onSignOut={async () => { await supabase?.auth.signOut(); }} email={email} />
         {activeSos > 0 && (
@@ -101,6 +102,7 @@ function AdminPanel({ email }: { email: string }) {
         <main key={view.visit} className="px-4 pb-10 pt-5 sm:px-7 lg:px-9 xl:px-11">
           {statsError && <div className="mb-5"><ErrorNote message={`New SOS alerts may not show, because the panel could not refresh: ${statsError}`} onRetry={refreshStats} /></div>}
           {syncError && <div className="mb-5"><ErrorNote message={`Users could not be updated from Firebase: ${syncError}`} /></div>}
+          <BuddyTabs activeSection={view.section} counts={counts} onNavigate={navigate} />
           <Section section={view.section} email={email} onNavigate={navigate} stats={stats} initialSearch={view.search} onChanged={refreshStats} />
         </main>
       </div>
@@ -111,7 +113,6 @@ function AdminPanel({ email }: { email: string }) {
 function Section({ section, email, onNavigate, ...props }: SectionProps & { section: SectionKey; email: string; onNavigate: (section: SectionKey) => void }) {
   switch (section) {
     case 'Dashboard': return <Dashboard onNavigate={onNavigate} onChanged={props.onChanged} />;
-    case 'New Users': return <NewUsersSection {...props} />;
     case 'Travellers': return <TravellersSection {...props} />;
     case 'Local Buddies': return <BuddiesSection {...props} />;
     case 'Buddy Requests': return <RequestsSection {...props} />;
@@ -119,7 +120,7 @@ function Section({ section, email, onNavigate, ...props }: SectionProps & { sect
     case 'Hotels': return <HotelsSection {...props} />;
     case 'Reels': return <ReelsSection />;
     case 'App Content': return <AppContentSection />;
-    case 'Bookings & Trips': return <TravelPlansSection {...props} />;
+    case 'Bookings & Trips': return <BookingsSection {...props} />;
     case 'Live Trip Monitoring': return <LiveTripsSection />;
     case 'SOS & Emergency': return <SosSection {...props} />;
     case 'Reports & Analytics': return <ReportsSection />;

@@ -13,8 +13,8 @@ function TagForm({ tag, onClose, onSaved }: { tag: PlaceTag | null; onClose: () 
     onSaved();
   });
   return (
-    <FormModal title={tag ? 'Rename tag' : 'Add tag'} submitLabel={tag ? 'Save name' : 'Add tag'} saving={saving} error={error} disabled={!name.trim()} onSubmit={save} onClose={onClose}>
-      <FormField label="Tag name" required error={fields.name} hint={tag ? 'Every destination with this tag gets the new name.' : undefined}><input className={inputClass} value={name} maxLength={24} placeholder="Waterfalls" onChange={(event) => setName(event.target.value)} /></FormField>
+    <FormModal title={tag ? 'Rename category' : 'Add category'} submitLabel={tag ? 'Save name' : 'Add category'} saving={saving} error={error} disabled={!name.trim()} onSubmit={save} onClose={onClose}>
+      <FormField label="Category name" required error={fields.name} hint={tag ? 'Every destination in this category gets the new name.' : undefined}><input className={inputClass} value={name} maxLength={24} placeholder="Waterfalls" onChange={(event) => setName(event.target.value)} /></FormField>
     </FormModal>
   );
 }
@@ -45,22 +45,22 @@ export function TagManager({ tags, onChanged }: { tags: PlaceTag[]; onChanged: (
     void change(() => api.post('/place-tags/order', { ids }), 'Order updated');
   };
   const confirmDelete = (tag: PlaceTag) => setAction({
-    title: 'Delete tag',
-    message: `Delete the tag "${tag.name}"? Tags that destinations still use cannot be deleted.`,
-    confirmLabel: 'Delete tag',
+    title: 'Delete category',
+    message: `Delete the category "${tag.name}"? Categories that destinations still use cannot be deleted.`,
+    confirmLabel: 'Delete category',
     danger: true,
     run: async () => {
       await api.remove(`/place-tags/${tag.id}`);
       void onChanged();
-      toast('Tag deleted');
+      toast('Category deleted');
     },
   });
 
   return (
     <section className={`mt-5 p-5 sm:p-6 ${cardClass}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="font-display text-base font-bold text-[#2a221b]">Map tags</h2><p className="mt-0.5 max-w-xl text-xs leading-5 text-[#8b7f76]">The filter buttons above the Explore map. The app shows a tag once an active destination uses it. Hiding a tag also hides its destinations in the app.</p></div>
-        <button type="button" onClick={() => setForm({ tag: null })} className="flex items-center gap-1.5 rounded-xl bg-[#fff0dd] px-3 py-2 text-xs font-bold text-[#dc6509] transition hover:bg-[#ffe4c4]"><Plus className="h-3.5 w-3.5" /> Add tag</button>
+        <div><h2 className="font-display text-base font-bold text-[#2a221b]">Categories</h2><p className="mt-0.5 max-w-xl text-xs leading-5 text-[#8b7f76]">The filter buttons above the Explore map. The app shows a category once an active destination uses it. Hiding a category also hides its destinations in the app.</p></div>
+        <button type="button" onClick={() => setForm({ tag: null })} className="flex items-center gap-1.5 rounded-xl bg-[#fff0dd] px-3 py-2 text-xs font-bold text-[#dc6509] transition hover:bg-[#ffe4c4]"><Plus className="h-3.5 w-3.5" /> Add category</button>
       </div>
       <ul className="mt-3 divide-y divide-[#f3ece6]">
         {tags.map((tag, index) => (
@@ -70,14 +70,14 @@ export function TagManager({ tags, onChanged }: { tags: PlaceTag[]; onChanged: (
               {!tag.is_active && <Badge value="Hidden" />}
               {index > 0 && <IconButton label="Move up" icon={ArrowUp} onClick={() => move(index, -1)} />}
               {index < tags.length - 1 && <IconButton label="Move down" icon={ArrowDown} onClick={() => move(index, 1)} />}
-              <IconButton label={tag.is_active ? 'Hide from the app' : 'Show in the app'} icon={tag.is_active ? EyeOff : Eye} onClick={() => void change(() => api.patch(`/place-tags/${tag.id}`, { is_active: !tag.is_active }), tag.is_active ? 'Tag hidden' : 'Tag is showing again')} />
-              <IconButton label="Rename tag" icon={Pencil} onClick={() => setForm({ tag })} />
-              <IconButton label="Delete tag" icon={Trash2} danger onClick={() => confirmDelete(tag)} />
+              <IconButton label={tag.is_active ? 'Hide from the app' : 'Show in the app'} icon={tag.is_active ? EyeOff : Eye} onClick={() => void change(() => api.patch(`/place-tags/${tag.id}`, { is_active: !tag.is_active }), tag.is_active ? 'Category hidden' : 'Category is showing again')} />
+              <IconButton label="Rename category" icon={Pencil} onClick={() => setForm({ tag })} />
+              <IconButton label="Delete category" icon={Trash2} danger onClick={() => confirmDelete(tag)} />
             </div>
           </li>
         ))}
       </ul>
-      {form && <TagForm tag={form.tag} onClose={() => setForm(null)} onSaved={() => { setForm(null); void onChanged(); toast(form.tag ? 'Tag renamed' : 'Tag added'); }} />}
+      {form && <TagForm tag={form.tag} onClose={() => setForm(null)} onSaved={() => { setForm(null); void onChanged(); toast(form.tag ? 'Category renamed' : 'Category added'); }} />}
       {action && <ActionModal action={action} onClose={() => setAction(null)} />}
     </section>
   );

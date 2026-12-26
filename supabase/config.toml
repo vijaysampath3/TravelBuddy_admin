@@ -10,3 +10,7 @@ verify_jwt = false
 [functions.app-sos]
 # Same as app-role.
 verify_jwt = false
+
+[functions.app-bookings]
+# Same as app-role.
+verify_jwt = false

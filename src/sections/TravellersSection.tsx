@@ -61,12 +61,12 @@ export default function TravellersSection({ stats, initialSearch, onChanged }: S
     () => done('Account status updated'),
   ));
   const unassign = (row: Traveller) => setAction({
-    title: 'Move back to New Users',
-    message: `Stop treating ${row.full_name} as a traveller? You can then mark them as a local buddy instead.`,
-    confirmLabel: 'Move',
+    title: 'Reset account type',
+    message: `Stop treating ${row.full_name} as a traveller? They leave this list, and become a traveller or a local buddy depending on which portal they use when they next sign in to the app.`,
+    confirmLabel: 'Reset',
     run: async () => {
       await api.post(`/app-users/${row.uid}/role`, { role: null });
-      done('Moved to New Users');
+      done('Account type reset');
     },
   });
   const confirmDelete = (row: Traveller) => setAction({
@@ -90,10 +90,10 @@ export default function TravellersSection({ stats, initialSearch, onChanged }: S
           { value: stats?.activeTravellers, label: 'Active accounts', note: 'Not deactivated or suspended' },
           { value: stats?.newTravellers, label: 'New registrations', note: 'Last 30 days' },
         ]}
-        note={stats?.unassignedUsers ? `Waiting in New Users to be marked as a traveller or a buddy: ${stats.unassignedUsers}.` : "Travellers sign up in the mobile app and appear in New Users first, so they can't be added here."}
+        note={stats?.unassignedUsers ? `App accounts not listed yet: ${stats.unassignedUsers}. They appear under Travellers or Local Buddies after their next sign-in to the app.` : "Travellers appear here by themselves when they sign in to the mobile app, so they can't be added here."}
         searchPlaceholder="Search by name, email or phone"
         filters={[{ name: 'status', label: 'All statuses', options: accountStatusOptions }]}
-        emptyText="No travellers yet. Mark people as travellers in New Users." rowKey={(row) => row.uid}
+        emptyText="No travellers yet." rowKey={(row) => row.uid}
         renderRow={(row) => (
           <>
             <RowMain media={<Avatar url={row.avatar_url} />} title={row.full_name} onClick={() => setViewing(row)} lines={[[row.email ?? 'No email', row.phone_number ?? 'No phone'].join(' · '), `Registered ${formatShortDate(row.created_at)} · Last sign-in ${formatShortDate(row.last_sign_in_at)}`]} />
@@ -103,7 +103,7 @@ export default function TravellersSection({ stats, initialSearch, onChanged }: S
               {row.account_status !== 'active' && <IconButton label="Activate account" icon={CirclePlay} onClick={() => changeStatus(row, 'active')} />}
               {row.account_status !== 'inactive' && <IconButton label="Deactivate account" icon={CirclePause} onClick={() => changeStatus(row, 'inactive')} />}
               {row.account_status !== 'suspended' && <IconButton label="Suspend account" icon={Ban} onClick={() => changeStatus(row, 'suspended')} />}
-              <IconButton label="Move back to New Users" icon={Undo2} onClick={() => unassign(row)} />
+              <IconButton label="Reset account type" icon={Undo2} onClick={() => unassign(row)} />
               <IconButton label="Delete traveller" icon={Trash2} danger onClick={() => confirmDelete(row)} />
             </RowSide>
           </>

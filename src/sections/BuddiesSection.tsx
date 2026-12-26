@@ -70,7 +70,7 @@ function BuddyForm({ buddy, onClose, onSaved }: { buddy: LocalBuddy | null; onCl
   });
   return (
     <FormModal title={buddy ? 'Edit local buddy' : 'Add local buddy'} submitLabel={buddy ? 'Save changes' : 'Add buddy'} saving={saving} error={error} onSubmit={save} onClose={onClose}>
-      {!buddy && <p className="rounded-xl bg-[#fff7ec] px-4 py-3 text-xs leading-5 text-[#8a5d29]">This adds a buddy record that needs verification. It does not create a login for the mobile app. If the buddy signs up there with the same email, mark them as a buddy in New Users to link the two.</p>}
+      {!buddy && <p className="rounded-xl bg-[#fff7ec] px-4 py-3 text-xs leading-5 text-[#8a5d29]">This adds a buddy record that needs verification. It does not create a login for the mobile app. The two are linked when the buddy verifies the same email there and signs in through the Buddy portal.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Full name" required error={fields.full_name}><input {...bind('full_name')} /></FormField>
         <FormField label="Email" required error={fields.email}><input {...bind('email')} type="email" /></FormField>
@@ -119,7 +119,7 @@ export default function BuddiesSection({ stats, initialSearch, onChanged }: Sect
   });
   const confirmDelete = (row: LocalBuddy) => setAction({
     title: 'Delete local buddy',
-    message: 'This permanently deletes the buddy record. If they have an app login, it stays and they return to New Users. Buddies with requests cannot be deleted.',
+    message: 'This permanently deletes the buddy record. If they have an app login, it stays, and they are listed again when they next sign in to the app. Buddies with requests cannot be deleted.',
     confirmLabel: 'Delete permanently',
     danger: true,
     typeToConfirm: row.full_name,

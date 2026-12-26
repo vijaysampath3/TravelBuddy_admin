@@ -227,6 +227,35 @@ export interface RequestDetails {
   history: RequestHistoryEntry[];
 }
 
+export interface TripBooking {
+  id: string;
+  booking_code: string;
+  user_uid: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  title: string;
+  subtitle: string | null;
+  image: string | null;
+  date_label: string;
+  start_date: string | null;
+  end_date: string | null;
+  timeslot: string | null;
+  adults: number;
+  children: number;
+  infants: number;
+  travellers: { type: string; name: string }[];
+  addons: string[];
+  amount: number;
+  discount: number;
+  total: number;
+  promo_code: string | null;
+  payment_method: string;
+  payment_status: 'not_collected' | 'paid';
+  timing: 'upcoming' | 'past' | 'undated';
+  created_at: string;
+}
+
 export type SosStatus = 'active' | 'acknowledged' | 'resolved' | 'cancelled';
 
 export interface SosAlert {
@@ -272,6 +301,9 @@ export interface AdminStats {
   sosAlerts: number;
   activeSos: number;
   acknowledgedSos: number;
+  bookings: number;
+  upcomingBookings: number;
+  bookingTravellers: number;
 }
 
 export interface SeriesPoint {

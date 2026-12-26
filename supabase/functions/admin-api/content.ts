@@ -24,7 +24,7 @@ const itemBody = z.object({
   storage_path: z.string().regex(/^[\w-]+\.(jpg|png|webp)$/, 'Upload the image again.').nullable().optional(),
   icon: z.string().regex(/^[a-z_]{1,30}$/, 'Choose an icon.').nullable().optional(),
   color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Choose a colour.').nullable().optional(),
-  link: z.string().regex(/^(explore|hotels|plan_trip|coming_soon|tag:[0-9a-f-]{36})$/, 'Choose what it opens.').nullable().optional(),
+  link: z.string().regex(/^(explore|hotels|plan_trip|my_plans|coming_soon|tag:[0-9a-f-]{36})$/, 'Choose what it opens.').nullable().optional(),
   is_active: z.boolean().optional(),
   starts_at: dateTime,
   ends_at: dateTime,

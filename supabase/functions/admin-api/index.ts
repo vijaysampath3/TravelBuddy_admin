@@ -19,6 +19,7 @@ const routes: Record<string, Handler> = {
   'GET /stats': overview.getStats,
   'GET /dashboard': overview.getDashboard,
   'GET /travel-plans': overview.listTravelPlans,
+  'GET /bookings': overview.listBookings,
   'GET /live-trips': overview.listLiveTrips,
 
   'POST /app-users/sync': travellers.syncFirebaseUsers,

@@ -25,6 +25,13 @@ export async function getDashboard(ctx: Context) {
 export const listTravelPlans = (ctx: Context) =>
   listRows(ctx, { table: 'admin_travel_plans', searchColumns: ['traveller_name', 'traveller_email', 'duration'] });
 
+export const listBookings = (ctx: Context) =>
+  listRows(ctx, {
+    table: 'admin_trip_bookings',
+    searchColumns: ['booking_code', 'title', 'contact_name', 'contact_email', 'contact_phone'],
+    filters: { timing: { column: 'timing', values: ['upcoming', 'past', 'undated'] } },
+  });
+
 /** Accepted requests whose travel dates include today. */
 export async function listLiveTrips(ctx: Context) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
