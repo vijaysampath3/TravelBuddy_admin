@@ -6,6 +6,8 @@ import { sectionIntro } from '@/lib/sections';
 import { cardClass, ErrorNote, inputClass, Loading, Pagination, SectionHeader, SectionStat } from '@/components/ui';
 
 const PAGE_SIZE = 10;
+// What the admin API answers when the deployed version does not have a path yet.
+const NOT_DEPLOYED = 'Unknown endpoint.';
 
 export interface ListFilter {
   name: string;
@@ -29,6 +31,8 @@ interface ListSectionProps<T> {
   addLabel?: string;
   note?: string;
   emptyText: string;
+  /** Shown in place of the error while the admin API does not have this list yet. */
+  notReadyText?: string;
   rowKey: (row: T) => string;
   renderRow: (row: T) => ReactNode;
 }
@@ -84,7 +88,9 @@ export function ListSection<T>(props: ListSectionProps<T>) {
             </select>
           ))}
         </div>
-        {error ? <ErrorNote message={error} onRetry={() => void reload()} /> : !data ? <Loading /> : data.rows.length === 0 ? (
+        {error === NOT_DEPLOYED && props.notReadyText ? (
+          <p className="py-10 text-center text-sm text-[#8b7f76]">{props.notReadyText}</p>
+        ) : error ? <ErrorNote message={error} onRetry={() => void reload()} /> : !data ? <Loading /> : data.rows.length === 0 ? (
           <p className="py-10 text-center text-sm text-[#8b7f76]">{filtered ? 'Nothing matches this search or filter.' : props.emptyText}</p>
         ) : (
           <div aria-busy={loading} className={loading ? 'opacity-60 transition-opacity' : ''}>

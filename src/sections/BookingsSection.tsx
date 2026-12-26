@@ -67,7 +67,7 @@ function BookingList({ stats, initialSearch, onChanged }: SectionProps) {
         note="The app is not connected to a payment gateway yet, so no money has been received for trips marked “Payment not collected”."
         searchPlaceholder="Search by booking ID, place, name, email or phone"
         filters={[{ name: 'timing', label: 'All dates', options: [{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }, { value: 'undated', label: 'No fixed date' }] }]}
-        emptyText="No trips booked yet." rowKey={(row) => row.id}
+        emptyText="No trips booked yet." notReadyText="Payment gateway is not connected yet. Booked trips will show here once the bookings service is live." rowKey={(row) => row.id}
         renderRow={(row) => (
           <>
             <RowMain media={<Avatar url={row.image?.startsWith('https://') ? row.image : null} icon={Luggage} />} title={`${row.booking_code} · ${row.title}`} onClick={() => setViewing(row)} lines={[`${row.contact_name} · ${guests(row)}`, `${when(row)} · ${rupees(row.total)}`]} />
